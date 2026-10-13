@@ -6,7 +6,7 @@ Frozen sequence. A milestone stays frozen after its commit. Change it only for a
 | --- | --- | --- | --- |
 | 1 — Emergency Reset | Complete | `462506c` | Yes |
 | 2 — Join Innerloom | Complete | `0c20777` | Yes |
-| 3 — Arrive and reflect this morning | Pending | — | — |
+| 3 — Arrive and reflect this morning | Phase A complete | `727a6af` | Phase A |
 | 4 — Evening Reflection | Pending | — | — |
 | 5 — Future Self Chat | Pending | — | — |
 | 6 — Memory and Vision | Pending | — | — |
@@ -19,6 +19,6 @@ Frozen sequence. A milestone stays frozen after its commit. Change it only for a
 | 13 — Innerloom Plus | Pending | — | — |
 | 14 — Take the record and leave | Pending | — | — |
 
-Milestone 3 is two phases: save the morning with static replies, then replace those replies with AI. Privacy-safe product analytics starts there. An internal admin dashboard lands around Milestones 5 and 6, before a public beta. Safety review (emergency wording, resource verification, accessibility, legal review) is a gate before public release, not an internal-alpha blocker.
+Milestone 3 is two phases. Phase A is frozen at `727a6af`: arrival, the morning, saving, retry, and static replies. Phase B may replace the reflective paragraph only. Questions, buttons, and navigation stay as they are. Privacy-safe product analytics starts in Phase A. An internal admin dashboard lands around Milestones 5 and 6, before a public beta. Safety review (emergency wording, resource verification, accessibility, legal review) is a gate before public release, not an internal-alpha blocker.
 
 Each milestone: implement, run the analyzer, run the tests, document every PRD deviation, wait for approval, commit, freeze.
