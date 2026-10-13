@@ -1,0 +1,24 @@
+# Innerloom roadmap
+
+Frozen sequence. A milestone stays frozen after its commit. Change it only for a verified bug or an explicit PRD change. Later work is a new commit.
+
+| Milestone | Status | Commit | Frozen |
+| --- | --- | --- | --- |
+| 1 — Emergency Reset | Complete | `462506c` | Yes |
+| 2 — Join Innerloom | In progress | — | — |
+| 3 — Arrive and reflect this morning | Pending | — | — |
+| 4 — Evening Reflection | Pending | — | — |
+| 5 — Future Self Chat | Pending | — | — |
+| 6 — Memory and Vision | Pending | — | — |
+| 7 — Journey | Pending | — | — |
+| 8 — Future Letters | Pending | — | — |
+| 9 — Perspective | Pending | — | — |
+| 10 — Mirror | Pending | — | — |
+| 11 — Weekly Coaching | Pending | — | — |
+| 12 — Chosen reminders | Pending | — | — |
+| 13 — Innerloom Plus | Pending | — | — |
+| 14 — Take the record and leave | Pending | — | — |
+
+Milestone 3 is two phases: save the morning with static replies, then replace those replies with AI. Privacy-safe product analytics starts there. An internal admin dashboard lands around Milestones 5 and 6, before a public beta. Safety review (emergency wording, resource verification, accessibility, legal review) is a gate before public release, not an internal-alpha blocker.
+
+Each milestone: implement, run the analyzer, run the tests, document every PRD deviation, wait for approval, commit, freeze.

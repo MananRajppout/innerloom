@@ -1,6 +1,6 @@
 # Innerloom
 
-A daily emotional ritual with Future Self.
+A daily emotional ritual with Future Self. The build sequence is in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 Android is the production target. Chrome is supported for development.
 
