@@ -5,13 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:loop_break/app.dart';
 import 'package:loop_break/features/home/day_clock.dart';
 import 'package:loop_break/features/home/home_script.dart';
+import 'package:loop_break/features/day/day_log.dart';
 import 'package:loop_break/features/home/home_day.dart';
 import 'package:loop_break/features/home/screens/home_screen.dart';
 import 'package:loop_break/features/onboarding/providers/onboarding_controller.dart';
+import 'package:loop_break/features/evening/evening_script.dart';
 import 'package:loop_break/features/morning/morning_script.dart';
 import 'package:loop_break/features/reflection/reflection_script.dart';
 import 'package:loop_break/routing/app_router.dart';
-import 'package:loop_break/theme/app_durations.dart';
 import 'package:loop_break/theme/app_theme.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -95,32 +96,31 @@ void main() {
     final ProviderContainer container = await _named();
     addTearDown(container.dispose);
 
-    await _pumpHome(tester, container, DateTime(2026, 10, 11, 9));
+    await _pumpHome(tester, container, DateTime(2026, 10, 11, 21));
     await tester.scrollUntilVisible(find.text('Evening Reflection'), 200);
     await tester.tap(find.text('Evening Reflection'));
     await tester.pump();
 
-    expect(find.text(ReflectionScript.offer), findsNothing);
-    await tester.enterText(find.byType(TextField), '   ');
-    await tester.pump();
-    expect(find.text(ReflectionScript.offer), findsNothing);
-
     await tester.enterText(find.byType(TextField), 'The morning is quiet.');
     await tester.pump();
-    await tester.tap(find.text(ReflectionScript.offer));
+    await tester.tap(find.text(EveningScript.continueLabel));
     await tester.pump();
-    await tester.pump();
-
-    expect(find.text('The morning is quiet.'), findsOneWidget);
-    expect(find.text(ReflectionScript.response), findsOneWidget);
-    expect(find.byType(TextField), findsNothing);
-    expect(find.text(ReflectionScript.question), findsOneWidget);
-    expect(_replyIsVisible(tester), isTrue);
-
-    await tester.tap(find.text(ReflectionScript.leave));
+    await tester.tap(find.text(EveningScript.skip));
     await tester.pump();
 
-    expect(find.text('Good morning, Avery.'), findsOneWidget);
+    expect(
+      find.text(
+        EveningScript.reply(stayed: 'The morning is quiet.', unfinished: ''),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text(EveningScript.leave), findsOneWidget);
+    expect(find.text(EveningScript.stayed), findsNothing);
+
+    await tester.tap(find.text(EveningScript.leave));
+    await tester.pump();
+
+    expect(find.text('Good evening, Avery.'), findsOneWidget);
     expect(find.text(ReflectionScript.question), findsNothing);
     expect(find.text('Evening Reflection'), findsNothing);
 
@@ -143,18 +143,10 @@ void main() {
     final ProviderContainer container = await _named();
     addTearDown(container.dispose);
 
-    await _pumpHome(tester, container, DateTime(2026, 10, 11, 9));
+    await _pumpHome(tester, container, DateTime(2026, 10, 11, 21));
     await tester.scrollUntilVisible(find.text('Evening Reflection'), 200);
     await tester.tap(find.text('Evening Reflection'));
     await tester.pump();
-
-    final ScrollableState scrollable = Scrollable.of(
-      tester.element(find.text(ReflectionScript.question)),
-    );
-    await tester.tap(find.byType(TextField));
-    await tester.pump();
-    await tester.pump(AppDurations.fade);
-    expect(scrollable.position.pixels, 0);
 
     await tester.enterText(
       find.byType(TextField),
@@ -170,17 +162,13 @@ void main() {
       'Then I can begin.',
     );
     await tester.pump();
-    await tester.pump(AppDurations.fade);
-    expect(scrollable.position.pixels, 0);
-    expect(find.text(ReflectionScript.response), findsNothing);
-
-    await tester.tap(find.text(ReflectionScript.offer));
+    await tester.tap(find.text(EveningScript.continueLabel));
     await tester.pump();
+    await tester.tap(find.text(EveningScript.skip));
     await tester.pump();
 
-    expect(find.text(ReflectionScript.response), findsOneWidget);
-    expect(find.byType(TextField), findsNothing);
-    expect(_replyIsVisible(tester), isTrue);
+    expect(find.textContaining('I slept badly.'), findsOneWidget);
+    expect(find.text(EveningScript.leave), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());
@@ -201,7 +189,7 @@ void main() {
     controller.advance();
     controller.submitName('Avery');
 
-    await _pumpHome(tester, container, DateTime(2026, 10, 11, 9));
+    await _pumpHome(tester, container, DateTime(2026, 10, 11, 21));
     await tester.pump(HomeScript.cardsDelay + (HomeScript.cardStagger * 6));
     await tester.scrollUntilVisible(find.text('Evening Reflection'), 200);
     await tester.tap(find.text('Evening Reflection'));
@@ -214,12 +202,10 @@ void main() {
     expect(popped, isTrue);
     await tester.pump();
 
-    expect(find.text('Good morning, Avery.'), findsOneWidget);
+    expect(find.text('Good evening, Avery.'), findsOneWidget);
     expect(find.text('Morning Reflection'), findsOneWidget);
-    expect(find.text(ReflectionScript.response), findsNothing);
-    for (final String key in prefs.getKeys()) {
-      expect('${prefs.get(key)}'.contains('Still here'), isFalse);
-    }
+    expect(find.text(EveningScript.stayed), findsNothing);
+    expect(prefs.getString(DayLog.eveningDraftKey), contains('Still here'));
 
     await tester.scrollUntilVisible(find.text('Evening Reflection'), 200);
     await tester.tap(find.text('Evening Reflection'));
@@ -232,11 +218,13 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('the reply waits one breath', (WidgetTester tester) async {
+  testWidgets('the evening line is ready, and leaving early keeps the door', (
+    WidgetTester tester,
+  ) async {
     final ProviderContainer container = await _named();
     addTearDown(container.dispose);
 
-    await _pumpHome(tester, container, DateTime(2026, 10, 11, 9));
+    await _pumpHome(tester, container, DateTime(2026, 10, 11, 21));
     await tester.pump(HomeScript.cardsDelay + (HomeScript.cardStagger * 6));
     await tester.scrollUntilVisible(find.text('Evening Reflection'), 200);
     await tester.tap(find.text('Evening Reflection'));
@@ -244,23 +232,86 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'I am here.');
     await tester.pump();
-    await tester.tap(find.text(ReflectionScript.offer));
+    await tester.tap(find.text(EveningScript.continueLabel));
+    await tester.pump();
+    await tester.tap(find.text(EveningScript.skip));
     await tester.pump();
 
-    expect(find.text(ReflectionScript.response), findsNothing);
-    expect(find.byType(TextField), findsNothing);
-
-    await tester.pump(ReflectionScript.replyDelay);
-    await tester.pump(AppDurations.fade);
-    expect(find.text(ReflectionScript.response), findsOneWidget);
-    expect(_replyIsVisible(tester), isTrue);
+    expect(
+      find.text(EveningScript.reply(stayed: 'I am here.', unfinished: '')),
+      findsOneWidget,
+    );
 
     final bool popped = await tester.binding.handlePopRoute();
     expect(popped, isTrue);
     await tester.pump();
-    expect(find.text('Good morning, Avery.'), findsOneWidget);
+    expect(find.text('Good evening, Avery.'), findsOneWidget);
+    expect(find.text('Evening Reflection'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a finished day opens again after midnight, evening at 17:00', (
+    WidgetTester tester,
+  ) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+
+    final ProviderContainer container = await _named();
+    addTearDown(container.dispose);
+    DateTime now = DateTime(2026, 10, 11, 9);
+
+    Future<void> show() {
+      return tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            theme: AppTheme.dark,
+            scrollBehavior: AppTheme.scrollBehavior,
+            home: Scaffold(body: HomeDay(now: () => now)),
+          ),
+        ),
+      );
+    }
+
+    await show();
+    await tester.scrollUntilVisible(find.text('Morning Reflection'), 200);
+    await tester.tap(find.text('Morning Reflection'));
+    await tester.pump();
+    await tester.tap(find.text(MorningScript.skip));
+    await tester.pump();
+    await tester.tap(find.text(MorningScript.skip));
+    await tester.pump();
+    await tester.tap(find.text(MorningScript.finish));
+    await tester.pump();
+    expect(find.text('Morning Reflection'), findsOneWidget);
+
+    now = DateTime(2026, 10, 11, 21);
+    await show();
+    await tester.scrollUntilVisible(find.text('Evening Reflection'), 200);
+    await tester.tap(find.text('Evening Reflection'));
+    await tester.pump();
+    await tester.tap(find.text(EveningScript.skip));
+    await tester.pump();
+    await tester.tap(find.text(EveningScript.skip));
+    await tester.pump();
+    await tester.tap(find.text(EveningScript.leave));
+    await tester.pump();
     expect(find.text('Evening Reflection'), findsNothing);
-    expect(find.text(ReflectionScript.response), findsNothing);
+    expect(find.text('Morning Reflection'), findsOneWidget);
+
+    now = DateTime(2026, 10, 12, 9);
+    await tester.pump(const Duration(hours: 15));
+    await tester.pump();
+    expect(find.text('Morning Reflection'), findsOneWidget);
+    expect(find.text('Evening Reflection'), findsNothing);
+
+    now = DateTime(2026, 10, 12, 17);
+    await show();
+    await tester.scrollUntilVisible(find.text('Evening Reflection'), 200);
+    expect(find.text('Morning Reflection'), findsOneWidget);
+    expect(find.text('Evening Reflection'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -388,15 +439,6 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
-}
-
-bool _replyIsVisible(WidgetTester tester) {
-  final Rect reply = tester.getRect(find.text(ReflectionScript.response));
-  final Rect leave = tester.getRect(find.text(ReflectionScript.leave));
-  final Size view = tester.view.physicalSize / tester.view.devicePixelRatio;
-  return reply.top >= 0 &&
-      reply.bottom <= leave.top + 1 &&
-      reply.bottom <= view.height;
 }
 
 bool _onScreen(WidgetTester tester, String text) {

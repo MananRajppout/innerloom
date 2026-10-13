@@ -7,6 +7,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'core/persistence/local_memory.dart';
+import 'features/evening/evening_source.dart';
+import 'features/evening/supabase_evening_source.dart';
 import 'features/chat/chat_source.dart';
 import 'features/chat/supabase_chat_source.dart';
 import 'features/day/day_log.dart';
@@ -64,6 +66,10 @@ Future<void> main() async {
         if (cloud)
           chatSourceProvider.overrideWithValue(
             SupabaseChatSource(Supabase.instance.client),
+          ),
+        if (cloud)
+          eveningSourceProvider.overrideWithValue(
+            SupabaseEveningSource(Supabase.instance.client),
           ),
       ],
       child: const InnerloomApp(),

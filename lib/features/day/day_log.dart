@@ -5,7 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/persistence/local_memory.dart';
 
-enum DayKind { arrival, morning }
+enum DayKind { arrival, morning, evening }
 
 enum DayStatus { pending, saved, failed }
 
@@ -65,6 +65,33 @@ class DayEntry {
   }
 }
 
+class EveningDraft {
+  const EveningDraft({this.stayed = '', this.unfinished = '', this.step = 0});
+
+  final String stayed;
+  final String unfinished;
+  final int step;
+
+  bool get isEmpty =>
+      stayed.trim().isEmpty && unfinished.trim().isEmpty && step == 0;
+
+  Map<String, Object> toJson() {
+    return <String, Object>{
+      'stayed': stayed,
+      'unfinished': unfinished,
+      'step': step,
+    };
+  }
+
+  static EveningDraft fromJson(Map<String, Object?> json) {
+    return EveningDraft(
+      stayed: json['stayed'] as String? ?? '',
+      unfinished: json['unfinished'] as String? ?? '',
+      step: json['step'] as int? ?? 0,
+    );
+  }
+}
+
 class MorningDraft {
   const MorningDraft({
     this.intention = '',
@@ -111,6 +138,7 @@ class DayLog {
 
   static const String entriesKey = 'day.entries';
   static const String draftKey = 'day.morningDraft';
+  static const String eveningDraftKey = 'day.eveningDraft';
 
   final SharedPreferences _prefs;
   final DayRemote? _remote;
@@ -142,6 +170,25 @@ class DayLog {
   }
 
   Future<void> clearDraft() => _prefs.remove(draftKey);
+
+  EveningDraft eveningDraft() {
+    final String? raw = _prefs.getString(eveningDraftKey);
+    if (raw == null || raw.isEmpty) {
+      return const EveningDraft();
+    }
+    return EveningDraft.fromJson(
+      (jsonDecode(raw) as Map).cast<String, Object?>(),
+    );
+  }
+
+  Future<void> saveEveningDraft(EveningDraft draft) {
+    if (draft.isEmpty) {
+      return _prefs.remove(eveningDraftKey);
+    }
+    return _prefs.setString(eveningDraftKey, jsonEncode(draft.toJson()));
+  }
+
+  Future<void> clearEveningDraft() => _prefs.remove(eveningDraftKey);
 
   Future<DayEntry> save(DayEntry entry) async {
     final List<DayEntry> current = entries();

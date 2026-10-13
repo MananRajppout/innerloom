@@ -9,7 +9,8 @@ import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
 import '../../onboarding/models/onboarding_answers.dart';
 import '../../onboarding/providers/onboarding_controller.dart';
-import '../../reflection/reflection_screen.dart';
+import '../../evening/evening_screen.dart';
+import '../../evening/evening_script.dart';
 import '../day_clock.dart';
 import '../home_script.dart';
 import '../home_visit.dart';
@@ -50,10 +51,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Arrival? _selected;
   bool _response = false;
   bool _reflecting = false;
-  bool _replyReady = false;
   bool _eveningFinished = false;
   bool _morning = false;
-  String _draft = '';
   String _words = '';
   String _more = '';
   String _notice = '';
@@ -299,9 +298,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
     setState(() {
       _reflecting = false;
-      _replyReady = false;
       if (finished) {
-        _draft = '';
         _eveningFinished = true;
       }
     });
@@ -309,8 +306,26 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   void _openMorning() => setState(() => _morning = true);
 
+  void _openEvening() => setState(() => _reflecting = true);
+
+  bool _eveningClosed() {
+    if (_eveningFinished) {
+      return true;
+    }
+    final String today = DayLog.dateOf(_now());
+    for (final DayEntry entry in ref.watch(dayLogProvider).entries()) {
+      if (entry.kind == DayKind.evening &&
+          entry.reflectionDate == today &&
+          entry.status == DayStatus.saved) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final bool eveningClosed = _eveningClosed();
     final bool away = _morning || _reflecting;
     return PopScope(
       canPop: !away,
@@ -319,7 +334,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           return;
         }
         if (_reflecting) {
-          _closeEvening(_replyReady);
+          _closeEvening(false);
           return;
         }
         setState(() => _morning = false);
@@ -331,17 +346,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               onSaved: () => setState(() => _notice = HomeScript.saved),
             )
           : _reflecting
-          ? ReflectionScreen(
-              draft: _draft,
-              onDraft: (String value) => _draft = value,
-              onReplied: () => _replyReady = true,
-              onLeave: () => _closeEvening(true),
+          ? EveningScreen(
+              now: _now,
+              onClose: () => _closeEvening(false),
+              onSaved: () => setState(() {
+                _notice = HomeScript.saved;
+                _eveningFinished = true;
+              }),
             )
-          : _room(context),
+          : _room(context, eveningClosed),
     );
   }
 
-  Widget _room(BuildContext context) {
+  Widget _room(BuildContext context, bool eveningClosed) {
     final String name = ref.watch(
       onboardingProvider.select((OnboardingAnswers answers) => answers.name),
     );
@@ -444,13 +461,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     child: const Text(HomeScript.skip),
                   ),
                   _door(text, HomeScript.morningDoor, _openMorning),
-                  if (!_eveningFinished)
-                    _door(text, HomeScript.eveningDoor, () {
-                      setState(() {
-                        _replyReady = false;
-                        _reflecting = true;
-                      });
-                    }),
+                  if (ref.watch(dayLogProvider).eveningDraft().isEmpty ==
+                      false) ...<Widget>[
+                    const SizedBox(height: AppSpacing.md),
+                    TextButton(
+                      onPressed: _openEvening,
+                      child: const Text(EveningScript.resume),
+                    ),
+                  ],
+                  if (!eveningClosed &&
+                      DayClock.phase(_now()) == DayPhase.evening)
+                    _door(text, HomeScript.eveningDoor, _openEvening),
                   _door(text, ChatScript.door, () => context.push('/chat')),
                 ],
               ],
