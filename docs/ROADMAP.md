@@ -7,7 +7,7 @@ Frozen sequence. A milestone stays frozen after its commit. Change it only for a
 | 1 — Emergency Reset | Complete | `462506c` | Yes |
 | 2 — Join Innerloom | Complete | `0c20777` | Yes |
 | 3 — Arrive and reflect this morning | Phase A complete | `727a6af` | Phase A |
-| 4 — Evening Reflection | Pending | — | — |
+| 4 — Evening Reflection | Complete | `6535c04` | Yes |
 | 5 — Future Self Chat | Complete | `62aa01d` | Yes |
 | 6 — Memory and Vision | Pending | — | — |
 | 7 — Journey | Pending | — | — |
@@ -19,7 +19,9 @@ Frozen sequence. A milestone stays frozen after its commit. Change it only for a
 | 13 — Innerloom Plus | Pending | — | — |
 | 14 — Take the record and leave | Pending | — | — |
 
-Future Self Chat is frozen at `62aa01d`. It was implemented before Evening Reflection, on purpose, so the relationship could be tested. The table stays the long-term sequence and is not renumbered. Evening Reflection remains the next feature. A later stream may change how a paragraph appears. It must still be one reply, stored once.
+Future Self Chat is frozen at `62aa01d`. It was implemented before Evening Reflection, on purpose, so the relationship could be tested. The table stays the long-term sequence and is not renumbered. A later stream may change how a paragraph appears. It must still be one reply, stored once.
+
+Evening Reflection is frozen at `6535c04`. A finished evening stays closed until the next day's evening, which opens at 17:00. Memory is the next feature.
 
 Milestone 3 is two phases. Phase A is frozen at `727a6af`: arrival, the morning, saving, retry, and static replies. The OpenAI reply route is frozen at `2764534`. The Future Self identity is frozen at `54353a1`, with the approved limit against being useful at every cost in `62aa01d`. Phase B may replace the reflective paragraph only. Questions, buttons, and navigation stay as they are. Privacy-safe product analytics starts in Phase A. An internal admin dashboard lands around Milestones 5 and 6, before a public beta. Safety review (emergency wording, resource verification, accessibility, legal review) is a gate before public release, not an internal-alpha blocker.
 
