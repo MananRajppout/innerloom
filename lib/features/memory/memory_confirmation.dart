@@ -12,11 +12,19 @@ class ConfirmedMemory {
     required this.id,
     required this.text,
     required this.confirmedAt,
+    this.state = confirmed,
   });
+
+  static const String confirmed = 'confirmed';
+
+  static const String aside = 'aside';
 
   final String id;
   final String text;
   final String confirmedAt;
+
+  /// [confirmed] may be considered later. [aside] stays visible and is not.
+  final String state;
 }
 
 /// Confirmation is the moment Future Self accepts responsibility for remembering.
@@ -85,9 +93,31 @@ class ConfirmedMemories {
       if (id.isEmpty || text.trim().isEmpty) {
         continue;
       }
-      lines.add(ConfirmedMemory(id: id, text: text, confirmedAt: confirmedAt));
+      final Object? state = item['state'];
+      lines.add(
+        ConfirmedMemory(
+          id: id,
+          text: text,
+          confirmedAt: confirmedAt,
+          state: state == ConfirmedMemory.aside
+              ? ConfirmedMemory.aside
+              : ConfirmedMemory.confirmed,
+        ),
+      );
     }
     return lines;
+  }
+
+  /// Lines a later reply may consider. This is not retrieval.
+  ///
+  /// A line set aside is absent here. A forgotten line is absent everywhere.
+  /// Silence is still the usual choice for anything that remains.
+  List<ConfirmedMemory> forLaterReflection() {
+    return read()
+        .where(
+          (ConfirmedMemory line) => line.state == ConfirmedMemory.confirmed,
+        )
+        .toList();
   }
 
   /// Writes [text] and nothing else. The same wording is not stored twice.
@@ -96,10 +126,25 @@ class ConfirmedMemories {
     if (sentence.isEmpty) {
       return null;
     }
-    for (final ConfirmedMemory existing in read()) {
-      if (MemoryProposal.sameWording(existing.text, sentence)) {
-        return existing;
+    final List<ConfirmedMemory> current = read();
+    for (final ConfirmedMemory existing in current) {
+      if (!MemoryProposal.sameWording(existing.text, sentence)) {
+        continue;
       }
+      if (existing.state == ConfirmedMemory.aside) {
+        final ConfirmedMemory restored = ConfirmedMemory(
+          id: existing.id,
+          text: existing.text,
+          confirmedAt: existing.confirmedAt,
+        );
+        final int index = current.indexWhere(
+          (ConfirmedMemory line) => line.id == existing.id,
+        );
+        current[index] = restored;
+        await _write(current);
+        return restored;
+      }
+      return existing;
     }
     final DateTime stamp = (now ?? DateTime.now()).toUtc();
     final ConfirmedMemory memory = ConfirmedMemory(
@@ -135,10 +180,48 @@ class ConfirmedMemories {
       id: current.id,
       text: sentence,
       confirmedAt: current.confirmedAt,
+      state: current.state,
     );
     lines[index] = next;
     await _write(lines);
     return next;
+  }
+
+  /// Set aside is not Forget.
+  ///
+  /// A set-aside memory remains visible to the user but is invisible to
+  /// Future Self. The sentence stays in the record. It is not available to a
+  /// later reply.
+  Future<ConfirmedMemory?> setAside(String id) async {
+    final List<ConfirmedMemory> lines = read();
+    final int index = lines.indexWhere((ConfirmedMemory line) => line.id == id);
+    if (index < 0) {
+      return null;
+    }
+    final ConfirmedMemory current = lines[index];
+    if (current.state == ConfirmedMemory.aside) {
+      return current;
+    }
+    final ConfirmedMemory next = ConfirmedMemory(
+      id: current.id,
+      text: current.text,
+      confirmedAt: current.confirmedAt,
+      state: ConfirmedMemory.aside,
+    );
+    lines[index] = next;
+    await _write(lines);
+    return next;
+  }
+
+  /// Removes the sentence. It is not kept in any form, including after a restart.
+  Future<void> forget(String id) async {
+    if (id.isEmpty) {
+      return;
+    }
+    final List<ConfirmedMemory> next = read()
+        .where((ConfirmedMemory line) => line.id != id)
+        .toList();
+    await _write(next);
   }
 
   /// Takes the promise back. The line is gone.
@@ -161,6 +244,7 @@ class ConfirmedMemories {
             'id': line.id,
             'text': line.text,
             'confirmedAt': line.confirmedAt,
+            'state': line.state,
           },
       ]),
     );

@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../ui/conversation_page.dart';
 import '../../ui/minimal_button.dart';
 import '../../ui/question_input.dart';
 import 'memory_confirmation.dart';
 import 'memory_edit.dart';
+import 'memory_forget.dart';
 import 'memory_proposal.dart';
 
 /// The kept sentence, and a place to replace its words.
@@ -115,7 +117,19 @@ class MemoryEditList extends StatelessWidget {
             const SizedBox(height: AppSpacing.lg),
             TextButton(
               onPressed: () => onChoose(line.id),
-              child: Text(line.text, textAlign: TextAlign.center),
+              child: Column(
+                children: <Widget>[
+                  Text(line.text, textAlign: TextAlign.center),
+                  if (line.state == ConfirmedMemory.aside)
+                    Text(
+                      MemoryForget.asideMark,
+                      textAlign: TextAlign.center,
+                      style: text.bodyMedium?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                ],
+              ),
             ),
           ],
         ],

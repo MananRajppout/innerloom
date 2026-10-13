@@ -13,6 +13,8 @@ import '../home/home_script.dart';
 import '../memory/memory_confirmation.dart';
 import '../memory/memory_edit.dart';
 import '../memory/memory_edit_step.dart';
+import '../memory/memory_forget.dart';
+import '../memory/memory_forget_step.dart';
 import '../memory/memory_promise_note.dart';
 import '../memory/memory_proposal.dart';
 import '../memory/memory_proposal_step.dart';
@@ -41,6 +43,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   String? _proposal;
   String? _promiseId;
   String? _editId;
+  String? _forgetId;
   bool _pickingMemory = false;
 
   @override
@@ -200,20 +203,23 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               });
               return;
             }
+            final List<ConfirmedMemory> keptLines = ConfirmedMemories(
+              ref.read(sharedPreferencesProvider),
+            ).read();
             final ConfirmedMemory? correction = proposeFrom == null
                 ? null
-                : MemoryEdit.correction(
-                    text: proposeFrom,
-                    lines: ConfirmedMemories(
-                      ref.read(sharedPreferencesProvider),
-                    ).read(),
-                  );
+                : MemoryEdit.correction(text: proposeFrom, lines: keptLines);
+            final ConfirmedMemory? forgetting = proposeFrom == null
+                ? null
+                : MemoryForget.request(text: proposeFrom, lines: keptLines);
             if (!mounted || voice != _voice) {
               return;
             }
+            final bool both = correction != null && forgetting != null;
             setState(() {
               _busy = false;
-              _editId = correction?.id;
+              _editId = both ? null : correction?.id;
+              _forgetId = both ? null : forgetting?.id;
             });
           },
           onError: (Object _) {
@@ -242,8 +248,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (lines.isEmpty) {
       return;
     }
+    final bool straightToEditor =
+        lines.length == 1 && lines.single.state == ConfirmedMemory.confirmed;
     setState(() {
-      if (lines.length == 1) {
+      _forgetId = null;
+      if (straightToEditor) {
         _editId = lines.single.id;
         _pickingMemory = false;
       } else {
@@ -251,6 +260,34 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         _pickingMemory = true;
       }
     });
+  }
+
+  void _closeForget() {
+    setState(() => _forgetId = null);
+  }
+
+  Future<void> _setAside() async {
+    final String? id = _forgetId;
+    if (id == null) {
+      return;
+    }
+    await ConfirmedMemories(ref.read(sharedPreferencesProvider)).setAside(id);
+    if (!mounted) {
+      return;
+    }
+    _closeForget();
+  }
+
+  Future<void> _forgetLine() async {
+    final String? id = _forgetId;
+    if (id == null) {
+      return;
+    }
+    await ConfirmedMemories(ref.read(sharedPreferencesProvider)).forget(id);
+    if (!mounted) {
+      return;
+    }
+    _closeForget();
   }
 
   void _closeEdit() {
@@ -332,7 +369,37 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         );
       }
     }
-    if (_pickingMemory && kept.length > 1) {
+    final String? forgetId = _forgetId;
+    if (forgetId != null) {
+      ConfirmedMemory? forgetting;
+      for (final ConfirmedMemory line in kept) {
+        if (line.id == forgetId) {
+          forgetting = line;
+        }
+      }
+      if (forgetting != null) {
+        return PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (bool didPop, Object? result) {
+            if (!didPop) {
+              _leave();
+            }
+          },
+          child: MemoryForgetStep(
+            line: forgetting.text,
+            canSetAside: forgetting.state == ConfirmedMemory.confirmed,
+            onAside: () {
+              _setAside();
+            },
+            onForget: () {
+              _forgetLine();
+            },
+            onDecline: _closeForget,
+          ),
+        );
+      }
+    }
+    if (_pickingMemory && kept.isNotEmpty) {
       return PopScope(
         canPop: false,
         onPopInvokedWithResult: (bool didPop, Object? result) {
