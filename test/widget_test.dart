@@ -414,7 +414,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 10));
     expect(find.text('How are you arriving today?'), findsOneWidget);
-    expect(find.text('Curious'), findsOneWidget);
+    expect(find.text('Not Sure'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());

@@ -36,8 +36,8 @@ void main() {
       HomeScript.reflection(DateTime(2026, 1, 1, 16, 59)),
       'Morning Reflection',
     );
-    expect(HomeScript.reflection(DateTime(2026, 1, 1, 17)), 'Night Reflection');
-    expect(HomeScript.reflection(DateTime(2026, 1, 1, 0)), 'Night Reflection');
+    expect(HomeScript.reflection(DateTime(2026, 1, 1, 17)), 'Evening Reflection');
+    expect(HomeScript.reflection(DateTime(2026, 1, 1, 0)), 'Evening Reflection');
   });
 
   testWidgets('the first moments are a greeting and one sentence', (
@@ -68,11 +68,11 @@ void main() {
 
     await tester.pump(HomeScript.cardsDelay - HomeScript.questionDelay);
     expect(find.text('Calm'), findsOneWidget);
-    expect(find.text('Heavy'), findsNothing);
+    expect(find.text('Hopeful'), findsNothing);
 
     await tester.pump(HomeScript.cardStagger);
-    expect(find.text('Heavy'), findsOneWidget);
-    expect(find.text('Curious'), findsNothing);
+    expect(find.text('Hopeful'), findsOneWidget);
+    expect(find.text('Not Sure'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -91,22 +91,20 @@ void main() {
     );
     await tester.pump(HomeScript.cardsDelay + (HomeScript.cardStagger * 6));
 
-    await tester.tap(find.text('Heavy'));
-    expect(find.text(HomeScript.response(Arrival.heavy)), findsNothing);
+    await tester.tap(find.text('Tired'));
+    expect(find.text(HomeScript.response(Arrival.tired)), findsNothing);
 
     await tester.pump(HomeScript.responseDelay);
-    expect(find.text(HomeScript.response(Arrival.heavy)), findsOneWidget);
-    expect(find.text('Night Reflection'), findsNothing);
-    expect(find.text('Morning Reflection'), findsNothing);
-    expect(find.textContaining('Manan'), findsOneWidget);
+    expect(find.text(HomeScript.more), findsOneWidget);
+    expect(find.text(HomeScript.response(Arrival.tired)), findsNothing);
 
-    await tester.tap(find.text('Hopeful'));
+    await tester.tap(find.text(HomeScript.skip));
     await tester.pump();
 
-    expect(find.text(HomeScript.response(Arrival.hopeful)), findsOneWidget);
-    expect(find.text("I'll meet you here."), findsOneWidget);
-    expect(find.text(HomeScript.response(Arrival.heavy)), findsNothing);
+    expect(find.text(HomeScript.response(Arrival.tired)), findsOneWidget);
     expect(find.text('Night Reflection'), findsNothing);
+    expect(find.textContaining('because you'), findsNothing);
+    expect(find.textContaining('Manan'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -130,14 +128,16 @@ void main() {
     expect(find.text('Good morning, Avery.'), findsOneWidget);
     expect(find.text(HomeScript.presence), findsOneWidget);
     expect(find.text(HomeScript.question), findsOneWidget);
-    expect(find.text('Curious'), findsOneWidget);
+    expect(find.text('Not Sure'), findsOneWidget);
     expect(find.text('Morning Reflection'), findsOneWidget);
 
     await tester.tap(find.text('Restless'));
     await tester.pump();
+    await tester.tap(find.text(HomeScript.skip));
+    await tester.pump();
 
     expect(find.text(HomeScript.response(Arrival.restless)), findsOneWidget);
-    expect(find.text('Morning Reflection'), findsOneWidget);
+    expect(find.text(HomeScript.morningDoor), findsOneWidget);
     expect(find.text('Night Reflection'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
@@ -166,11 +166,13 @@ void main() {
     expect(find.textContaining(','), findsNothing);
     expect(tester.takeException(), isNull);
 
-    await tester.scrollUntilVisible(find.text('Drained'), 200);
-    await tester.tap(find.text('Drained'));
+    await tester.scrollUntilVisible(find.text('Low'), 200);
+    await tester.tap(find.text('Low'));
+    await tester.pump();
+    await tester.tap(find.text(HomeScript.skip));
     await tester.pump();
 
-    expect(find.text(HomeScript.response(Arrival.drained)), findsOneWidget);
+    expect(find.text(HomeScript.response(Arrival.low)), findsOneWidget);
     expect(find.text('Morning Reflection'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
@@ -187,7 +189,7 @@ void main() {
       now: DateTime(2026, 9, 30, 21),
     );
     await tester.pump(HomeScript.cardsDelay + (HomeScript.cardStagger * 6));
-    expect(find.text('Curious'), findsOneWidget);
+    expect(find.text('Not Sure'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await _pumpHome(
@@ -196,13 +198,13 @@ void main() {
       now: DateTime(2026, 9, 30, 21),
     );
     expect(find.text(HomeScript.question), findsNothing);
-    expect(find.text('Curious'), findsNothing);
+    expect(find.text('Not Sure'), findsNothing);
 
     await tester.pump(HomeScript.returnDelay);
     expect(find.text('Good evening, Manan.'), findsOneWidget);
     expect(find.text(HomeScript.presence), findsOneWidget);
     expect(find.text(HomeScript.question), findsOneWidget);
-    expect(find.text('Curious'), findsOneWidget);
+    expect(find.text('Not Sure'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -224,9 +226,9 @@ void main() {
       await _pumpArrived(tester, container, size);
 
       expect(_onScreen(tester, 'Calm', size), isTrue, reason: '$size');
-      expect(_onScreen(tester, 'Heavy', size), isTrue, reason: '$size');
+      expect(_onScreen(tester, 'Hopeful', size), isTrue, reason: '$size');
       if (size.height >= 800) {
-        expect(_onScreen(tester, 'Focused', size), isTrue, reason: '$size');
+        expect(_onScreen(tester, 'Low', size), isTrue, reason: '$size');
       }
       if (size.height <= 640) {
         for (final Arrival arrival in HomeScript.arrivals) {

@@ -1,7 +1,7 @@
 import '../../theme/app_durations.dart';
 import 'day_clock.dart';
 
-enum Arrival { calm, heavy, restless, hopeful, drained, focused, curious }
+enum Arrival { calm, hopeful, tired, overwhelmed, restless, low, unsure }
 
 /// The few words on the first screen after arrival.
 abstract final class HomeScript {
@@ -9,14 +9,45 @@ abstract final class HomeScript {
 
   static const String question = 'How are you arriving today?';
 
+  static const String writeInstead = 'Write instead';
+
+  static const String skip = 'Skip';
+
+  static const String back = 'Back';
+
+  static const String continueLabel = 'Continue';
+
+  static const String more = 'Would you like to say a little more?';
+
+  static const String moreHint = 'A little more';
+
+  static const String ownWords = 'In your own words';
+
+  static const String wordsHint = 'How you are arriving';
+
+  static const String finish = 'Finish';
+
+  static const String morningDoor = 'Morning Reflection';
+
+  static const String eveningDoor = 'Evening Reflection';
+
+  static const String saved = 'Saved.';
+
+  static const String saveFailed = "Couldn't save this. You can try again.";
+
+  static const String retry = 'Try again';
+
+  static const String danger =
+      'If you are in immediate danger, Emergency Reset is on this screen.';
+
   static const List<Arrival> arrivals = <Arrival>[
     Arrival.calm,
-    Arrival.heavy,
-    Arrival.restless,
     Arrival.hopeful,
-    Arrival.drained,
-    Arrival.focused,
-    Arrival.curious,
+    Arrival.tired,
+    Arrival.overwhelmed,
+    Arrival.restless,
+    Arrival.low,
+    Arrival.unsure,
   ];
 
   /// Greeting first. The sentence fades in, then silence, then the question.
@@ -46,35 +77,63 @@ abstract final class HomeScript {
     };
   }
 
+  /// The time-appropriate door. The other door stays available beside it.
   static String reflection(DateTime now) {
     return switch (DayClock.phase(now)) {
-      DayPhase.evening => 'Night Reflection',
-      DayPhase.morning || DayPhase.afternoon => 'Morning Reflection',
+      DayPhase.evening => eveningDoor,
+      DayPhase.morning || DayPhase.afternoon => morningDoor,
     };
   }
 
   static String label(Arrival arrival) {
     return switch (arrival) {
       Arrival.calm => 'Calm',
-      Arrival.heavy => 'Heavy',
-      Arrival.restless => 'Restless',
       Arrival.hopeful => 'Hopeful',
-      Arrival.drained => 'Drained',
-      Arrival.focused => 'Focused',
-      Arrival.curious => 'Curious',
+      Arrival.tired => 'Tired',
+      Arrival.overwhelmed => 'Overwhelmed',
+      Arrival.restless => 'Restless',
+      Arrival.low => 'Low',
+      Arrival.unsure => 'Not Sure',
     };
   }
 
   static String response(Arrival arrival) {
     return switch (arrival) {
-      Arrival.calm => 'Then we can stay with this.',
-      Arrival.heavy => "I'm glad you didn't carry it alone.",
-      Arrival.restless =>
-        "We don't have to slow every thought.\nJust this moment.",
-      Arrival.hopeful => "I'll meet you here.",
-      Arrival.drained => 'You can set it down.',
-      Arrival.focused => 'Then this can stay simple.',
-      Arrival.curious => 'We can look slowly.',
+      Arrival.calm => 'Calm can be enough for now.',
+      Arrival.hopeful => 'Hopeful is a place to start.',
+      Arrival.tired =>
+        'Tired can make everything feel like more effort. '
+            'Would you prefer a short reflection or just a moment to write?',
+      Arrival.overwhelmed => 'Overwhelmed is a lot to hold. You can stop here.',
+      Arrival.restless => "Restless doesn't have to be solved.",
+      Arrival.low => 'Low can be named without being explained.',
+      Arrival.unsure => 'Not sure is a complete answer.',
     };
+  }
+
+  static const String unnamed = 'Nothing was named. That is enough.';
+
+  static const String wrote = 'I have what you wrote.';
+
+  static bool needsSupport(String text) {
+    final String value = text.toLowerCase();
+    return value.contains('kill myself') ||
+        value.contains('end my life') ||
+        value.contains('suicide');
+  }
+
+  static String acknowledge({
+    required Arrival? arrival,
+    required String words,
+    required String more,
+  }) {
+    final String body = arrival == null
+        ? (words.trim().isEmpty ? unnamed : wrote)
+        : response(arrival);
+    final String spoken = '$words $more';
+    if (!needsSupport(spoken)) {
+      return body;
+    }
+    return '$body\n\n$danger';
   }
 }

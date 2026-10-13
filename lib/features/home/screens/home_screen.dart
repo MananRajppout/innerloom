@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../theme/app_colors.dart';
-import '../../../theme/app_durations.dart';
 import '../../../theme/app_spacing.dart';
 import '../../onboarding/models/onboarding_answers.dart';
 import '../../onboarding/providers/onboarding_controller.dart';
@@ -16,7 +15,12 @@ import '../home_visit.dart';
 import '../widgets/arrival_response.dart';
 import '../widgets/arrival_selector.dart';
 import '../widgets/home_greeting.dart';
+import '../../../ui/minimal_button.dart';
+import '../../../ui/question_input.dart';
 import '../../../ui/quiet_fade.dart';
+import '../../day/day_log.dart';
+import '../../morning/morning_screen.dart';
+import '../../morning/morning_script.dart';
 
 /// The first room after arrival. Words only, under the orb that is already here.
 class HomeScreen extends ConsumerStatefulWidget {
@@ -43,8 +47,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool _response = false;
   bool _reflecting = false;
   bool _replyReady = false;
-  bool _finished = false;
+  bool _eveningFinished = false;
+  bool _morning = false;
   String _draft = '';
+  String _words = '';
+  String _more = '';
+  String _notice = '';
+  bool _saving = false;
+  bool _saveFailed = false;
+  bool _replied = false;
+  String? _arrivalId;
+  final TextEditingController _wordsField = TextEditingController();
+  final TextEditingController _moreField = TextEditingController();
 
   DateTime _now() => widget.now?.call() ?? ref.read(clockProvider)();
 
@@ -120,6 +134,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       timer.cancel();
     }
     _responseTimer?.cancel();
+    _wordsField.dispose();
+    _moreField.dispose();
     super.dispose();
   }
 
@@ -128,16 +144,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   void _choose(Arrival arrival) {
-    final bool alreadyAnswered = _response;
     setState(() {
       _selected = arrival;
-      if (_reduce) {
-        _response = true;
-      }
+      _words = '';
+      _wordsField.text = '';
+      _more = '';
+      _moreField.text = '';
+      _response = false;
+      _replied = false;
+      _notice = '';
+      _saveFailed = false;
+      _arrivalId = null;
     });
     _markSeen();
-    if (_reduce || alreadyAnswered) {
-      _reveal();
+    if (_reduce) {
+      setState(() => _response = true);
       return;
     }
     _responseTimer?.cancel();
@@ -146,42 +167,92 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         return;
       }
       setState(() => _response = true);
-      _reveal();
     });
   }
 
-  /// Brings the reply into view. A tap schedules this during the current
-  /// frame, so a missing target waits for the frame after.
-  void _reveal() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_show()) {
-        return;
-      }
-      WidgetsBinding.instance.addPostFrameCallback((_) => _show());
+  void _writeInstead() {
+    setState(() {
+      _selected = null;
+      _wordsField.text = '';
+      _moreField.text = '';
+      _response = true;
+      _notice = '';
+      _saveFailed = false;
+      _arrivalId = null;
+    });
+    _markSeen();
+  }
+
+  void _skipArrival() {
+    setState(() {
+      _selected = null;
+      _words = '';
+      _more = '';
+      _wordsField.text = '';
+      _moreField.text = '';
+      _response = false;
+      _arrivalId = null;
+    });
+    _saveArrival();
+  }
+
+  void _toReply() {
+    setState(() {
+      _words = _selected == null ? _wordsField.text : _words;
+      _more = _selected == null ? '' : _moreField.text;
+      _replied = true;
     });
   }
 
-  bool _show() {
-    final BuildContext? target = _responseKey.currentContext;
-    if (target == null || !target.mounted) {
-      return false;
+  Future<void> _saveArrival() async {
+    if (_saving) {
+      return;
     }
-    Scrollable.ensureVisible(
-      target,
-      alignment: 1,
-      duration: AppDurations.resolve(target, AppDurations.fade),
-      curve: AppDurations.curve,
-    );
-    return true;
+    setState(() {
+      _saving = true;
+      _saveFailed = false;
+    });
+    final DateTime now = _now();
+    _arrivalId ??= 'arrival-${now.microsecondsSinceEpoch}';
+    final String label = _selected == null ? '' : HomeScript.label(_selected!);
+    final String userText = <String>[
+      if (label.isNotEmpty) label,
+      if (_words.trim().isNotEmpty) _words.trim(),
+      if (_more.trim().isNotEmpty) _more.trim(),
+    ].join('\n');
+    final DayEntry saved = await ref
+        .read(dayLogProvider)
+        .save(
+          DayEntry(
+            id: _arrivalId!,
+            kind: DayKind.arrival,
+            reflectionDate: DayLog.dateOf(now),
+            userText: userText,
+            response: HomeScript.acknowledge(
+              arrival: _selected,
+              words: _words,
+              more: _more,
+            ),
+            status: DayStatus.pending,
+            createdAt: now.toUtc().toIso8601String(),
+          ),
+        );
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _saving = false;
+      _saveFailed = saved.status == DayStatus.failed;
+      _notice = saved.status == DayStatus.failed ? '' : HomeScript.saved;
+      _response = false;
+      _replied = false;
+      _selected = null;
+    });
   }
 
-  bool _morningDoor() {
-    return !_finished &&
-        DayClock.phase(_now()) != DayPhase.evening &&
-        _shown == HomeScript.arrivals.length;
-  }
+  bool _doorsOpen() => _shown == HomeScript.arrivals.length && !_response;
 
-  void _closeReflection(bool finished) {
+  void _closeEvening(bool finished) {
     if (!mounted) {
       return;
     }
@@ -190,27 +261,40 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _replyReady = false;
       if (finished) {
         _draft = '';
-        _finished = true;
+        _eveningFinished = true;
       }
     });
   }
 
+  void _openMorning() => setState(() => _morning = true);
+
   @override
   Widget build(BuildContext context) {
+    final bool away = _morning || _reflecting;
     return PopScope(
-      canPop: !_reflecting,
+      canPop: !away,
       onPopInvokedWithResult: (bool didPop, Object? result) {
-        if (didPop || !_reflecting) {
+        if (didPop || !away) {
           return;
         }
-        _closeReflection(_replyReady);
+        if (_reflecting) {
+          _closeEvening(_replyReady);
+          return;
+        }
+        setState(() => _morning = false);
       },
-      child: _reflecting
+      child: _morning
+          ? MorningScreen(
+              now: _now,
+              onClose: () => setState(() => _morning = false),
+              onSaved: () => setState(() => _notice = HomeScript.saved),
+            )
+          : _reflecting
           ? ReflectionScreen(
               draft: _draft,
               onDraft: (String value) => _draft = value,
               onReplied: () => _replyReady = true,
-              onLeave: () => _closeReflection(true),
+              onLeave: () => _closeEvening(true),
             )
           : _room(context),
     );
@@ -225,6 +309,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
+        if (_response) {
+          return _focused(text, name, selected);
+        }
         final double minHeight = constraints.maxHeight.isFinite
             ? math.max(0, constraints.maxHeight - AppSpacing.lg - AppSpacing.xl)
             : 0;
@@ -277,22 +364,53 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     onSelected: _choose,
                   ),
                 ],
-                if (_response && selected != null) ...<Widget>[
-                  const SizedBox(height: AppSpacing.xl),
-                  KeyedSubtree(
-                    key: _responseKey,
-                    child: Column(
-                      children: <Widget>[
-                        ArrivalResponse(
-                          key: ValueKey<Arrival>(selected),
-                          text: HomeScript.response(selected),
-                        ),
-                        if (_morningDoor()) _reflectionDoor(text),
-                      ],
+                if (_doorsOpen()) ...<Widget>[
+                  if (_notice.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: AppSpacing.lg),
+                    Text(
+                      _notice,
+                      textAlign: TextAlign.center,
+                      style: text.bodyLarge,
                     ),
+                  ],
+                  if (_saveFailed) ...<Widget>[
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      HomeScript.saveFailed,
+                      textAlign: TextAlign.center,
+                      style: text.bodyMedium?.copyWith(color: AppColors.error),
+                    ),
+                    TextButton(
+                      onPressed: _saving ? null : _saveArrival,
+                      child: const Text(HomeScript.retry),
+                    ),
+                  ],
+                  if (ref.watch(dayLogProvider).draft().isEmpty ==
+                      false) ...<Widget>[
+                    const SizedBox(height: AppSpacing.md),
+                    TextButton(
+                      onPressed: _openMorning,
+                      child: const Text(MorningScript.resume),
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.sm),
+                  TextButton(
+                    onPressed: _writeInstead,
+                    child: const Text(HomeScript.writeInstead),
                   ),
+                  TextButton(
+                    onPressed: _saving ? null : _skipArrival,
+                    child: const Text(HomeScript.skip),
+                  ),
+                  _door(text, HomeScript.morningDoor, _openMorning),
+                  if (!_eveningFinished)
+                    _door(text, HomeScript.eveningDoor, () {
+                      setState(() {
+                        _replyReady = false;
+                        _reflecting = true;
+                      });
+                    }),
                 ],
-                if (_morningDoor() && !_response) _reflectionDoor(text),
               ],
             ),
           ),
@@ -301,21 +419,135 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     );
   }
 
-  Widget _reflectionDoor(TextTheme text) {
+  Widget _focused(TextTheme text, String name, Arrival? selected) {
+    final bool writing = selected == null;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.screen,
+        AppSpacing.lg,
+        AppSpacing.screen,
+        AppSpacing.sm,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Expanded(
+            child: SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: <Widget>[
+                  HomeGreeting(
+                    greeting: HomeScript.greeting(_now()),
+                    name: name,
+                  ),
+                  if (!_replied && !writing) ...<Widget>[
+                    const SizedBox(height: AppSpacing.xl),
+                    Text(
+                      HomeScript.label(selected),
+                      textAlign: TextAlign.center,
+                      style: text.headlineSmall,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      HomeScript.more,
+                      textAlign: TextAlign.center,
+                      style: text.bodyLarge?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    QuestionInput(
+                      controller: _moreField,
+                      hint: HomeScript.moreHint,
+                    ),
+                  ],
+                  if (!_replied && writing) ...<Widget>[
+                    const SizedBox(height: AppSpacing.xl),
+                    Text(
+                      HomeScript.ownWords,
+                      textAlign: TextAlign.center,
+                      style: text.headlineSmall,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    QuestionInput(
+                      controller: _wordsField,
+                      hint: HomeScript.wordsHint,
+                    ),
+                  ],
+                  if (_replied) _reply(text),
+                ],
+              ),
+            ),
+          ),
+          if (!_replied) ...<Widget>[
+            MinimalButton(label: HomeScript.continueLabel, onPressed: _toReply),
+            if (!writing)
+              TextButton(
+                onPressed: () {
+                  _moreField.text = '';
+                  _toReply();
+                },
+                child: const Text(HomeScript.skip),
+              ),
+            TextButton(
+              onPressed: () => setState(() => _response = false),
+              child: const Text(HomeScript.back),
+            ),
+          ],
+          if (_replied) ...<Widget>[
+            MinimalButton(
+              label: HomeScript.finish,
+              onPressed: _saving ? null : _saveArrival,
+            ),
+            if (_saveFailed)
+              Text(
+                HomeScript.saveFailed,
+                textAlign: TextAlign.center,
+                style: text.bodyMedium?.copyWith(color: AppColors.error),
+              ),
+            _door(text, HomeScript.morningDoor, () async {
+              await _saveArrival();
+              if (!mounted || _saveFailed) {
+                return;
+              }
+              _openMorning();
+            }),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _reply(TextTheme text) {
+    final String line = HomeScript.acknowledge(
+      arrival: _selected,
+      words: _words,
+      more: _more,
+    );
+    return KeyedSubtree(
+      key: _responseKey,
+      child: Column(
+        children: <Widget>[
+          const SizedBox(height: AppSpacing.xl),
+          ArrivalResponse(text: line),
+        ],
+      ),
+    );
+  }
+
+  Widget _door(TextTheme text, String label, VoidCallback onPressed) {
     return Padding(
       padding: const EdgeInsets.only(top: AppSpacing.lg),
       child: QuietFade(
         child: TextButton(
-          onPressed: () => setState(() {
-            _replyReady = false;
-            _reflecting = true;
-          }),
+          onPressed: onPressed,
           style: TextButton.styleFrom(
             foregroundColor: AppColors.textSecondary,
             textStyle: text.bodyLarge,
             minimumSize: const Size(48, 48),
           ),
-          child: Text(HomeScript.reflection(_now())),
+          child: Text(label),
         ),
       ),
     );

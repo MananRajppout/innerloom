@@ -7,6 +7,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
 import 'core/persistence/local_memory.dart';
+import 'features/day/day_log.dart';
+import 'features/day/product_analytics.dart';
+import 'features/day/supabase_day_remote.dart';
 import 'features/join/account_store.dart';
 import 'features/join/supabase_account_gateway.dart';
 import 'theme/app_colors.dart';
@@ -44,6 +47,12 @@ Future<void> main() async {
               AccountStore(prefs),
             ),
           ),
+        if (cloud)
+          dayRemoteProvider.overrideWithValue(
+            SupabaseDayRemote(Supabase.instance.client),
+          ),
+        if (cloud)
+          analyticsClientProvider.overrideWithValue(Supabase.instance.client),
       ],
       child: const InnerloomApp(),
     ),
