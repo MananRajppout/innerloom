@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:loop_break/app.dart';
+import 'package:loop_break/features/join/join_script.dart';
 import 'package:loop_break/features/reset/reset_script.dart';
 import 'package:loop_break/features/reset/urgent_help.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -57,7 +58,7 @@ void main() {
 
     await tester.tap(find.text(ResetScript.finish));
     await tester.pump();
-    expect(find.text("I'm here."), findsOneWidget);
+    expect(find.text('Innerloom'), findsOneWidget);
     expect(prefs.getKeys(), isEmpty);
 
     await tester.pumpWidget(const SizedBox.shrink());
@@ -137,7 +138,13 @@ void main() {
     );
 
     final List<String> welcome = _spoken();
-    expect(welcome, <String>['button: Emergency Reset', "I'm here."]);
+    expect(welcome, <String>[
+      'button: Emergency Reset',
+      'Innerloom',
+      JoinScript.welcome,
+      'button: Begin',
+      'button: Sign in',
+    ]);
 
     await tester.tap(find.text('Emergency Reset'));
     await tester.pump();

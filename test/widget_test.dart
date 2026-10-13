@@ -12,6 +12,7 @@ import 'package:loop_break/theme/app_colors.dart';
 import 'package:loop_break/theme/app_durations.dart';
 import 'package:loop_break/theme/app_theme.dart';
 
+import 'support/legacy_arrival.dart';
 import 'support/memory_harness.dart';
 
 void main() {
@@ -86,7 +87,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const InnerloomApp(),
+        child: const LegacyArrivalHost(),
       ),
     );
 
@@ -222,7 +223,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const InnerloomApp(),
+        child: const LegacyArrivalHost(),
       ),
     );
 
@@ -343,7 +344,7 @@ void main() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('Future Self'), findsOneWidget);
+    expect(find.text('Innerloom'), findsOneWidget);
     expect(find.text('Today'), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
@@ -479,7 +480,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
-        child: const InnerloomApp(),
+        child: const LegacyArrivalHost(),
       ),
     );
     await tester.pump();
@@ -520,7 +521,7 @@ Future<void> pumpInnerloom(WidgetTester tester) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: memoryScope(await openMemory()),
-      child: const InnerloomApp(),
+      child: const LegacyArrivalHost(),
     ),
   );
 }

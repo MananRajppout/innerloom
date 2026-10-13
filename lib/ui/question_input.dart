@@ -19,6 +19,7 @@ class QuestionInput extends StatefulWidget {
     this.bringIntoView = true,
     this.style,
     this.autofillHints,
+    this.obscureText = false,
   });
 
   final TextEditingController controller;
@@ -35,6 +36,7 @@ class QuestionInput extends StatefulWidget {
   final bool bringIntoView;
   final TextStyle? style;
   final Iterable<String>? autofillHints;
+  final bool obscureText;
 
   @override
   State<QuestionInput> createState() => _QuestionInputState();
@@ -67,8 +69,9 @@ class _QuestionInputState extends State<QuestionInput> {
       textCapitalization: widget.textCapitalization,
       textAlign: TextAlign.center,
       textInputAction: widget.textInputAction,
-      minLines: widget.minLines,
-      maxLines: widget.maxLines,
+      minLines: widget.obscureText ? 1 : widget.minLines,
+      maxLines: widget.obscureText ? 1 : widget.maxLines,
+      obscureText: widget.obscureText,
       style: style,
       cursorColor: AppColors.orbMid,
       autofillHints: widget.autofillHints,

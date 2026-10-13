@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 
 import '../features/future_self/widgets/presence_shell.dart';
 import '../features/home/home_day.dart';
-import '../features/onboarding/onboarding_flow.dart';
+import '../features/join/account_store.dart';
+import '../features/join/join_controller.dart';
+import '../features/join/join_flow.dart';
 import '../features/onboarding/providers/onboarding_controller.dart';
 import '../features/reset/reset_screen.dart';
 
@@ -18,13 +20,20 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
     onboardingProvider.select((answers) => answers.completed),
     (bool? previous, bool next) => refresh.value++,
   );
+  ref.listen<bool>(
+    joinProvider.select((JoinState join) => join.joined),
+    (bool? previous, bool next) => refresh.value++,
+  );
 
-  final bool completed = ref.read(onboardingProvider).completed;
+  final bool atHome =
+      ref.read(onboardingProvider).completed || ref.read(joinProvider).joined;
   final GoRouter router = GoRouter(
-    initialLocation: completed ? '/home' : '/',
+    initialLocation: atHome ? '/home' : '/',
     refreshListenable: refresh,
     redirect: (context, GoRouterState state) {
-      final bool done = ref.read(onboardingProvider).completed;
+      final bool done =
+          ref.read(onboardingProvider).completed ||
+          ref.read(joinProvider).joined;
       final String path = state.uri.path;
       if (path == '/reset') {
         return null;
@@ -49,7 +58,7 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
           GoRoute(
             path: '/',
             name: 'onboarding',
-            builder: (context, state) => const OnboardingFlow(),
+            builder: (context, state) => const JoinFlow(),
           ),
           GoRoute(
             path: '/home',

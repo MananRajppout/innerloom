@@ -125,7 +125,8 @@ void main() {
       ),
     );
 
-    expect(find.text("I'm here."), findsOneWidget);
+    expect(find.text('Innerloom'), findsOneWidget);
+    expect(find.text('Begin'), findsOneWidget);
     expect(find.text(HomeScript.question), findsNothing);
     expect(container.read(routerProvider).state.uri.path, '/');
   });
@@ -226,7 +227,7 @@ void main() {
     );
     container.read(routerProvider).go('/home');
     await tester.pump();
-    expect(find.text("I'm here."), findsOneWidget);
+    expect(find.text('Innerloom'), findsOneWidget);
     expect(find.text(HomeScript.question), findsNothing);
 
     await _finish(container, remember: true);

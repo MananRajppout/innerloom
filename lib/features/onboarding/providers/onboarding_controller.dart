@@ -97,6 +97,34 @@ class OnboardingController extends Notifier<OnboardingAnswers> {
     state = state.copyWith(heard: <OnboardingStep>{...state.heard, step});
   }
 
+  /// Drops the account-specific local record. The device returns to join.
+  Future<void> leaveAccount() async {
+    const OnboardingAnswers empty = OnboardingAnswers();
+    await ref.read(localMemoryProvider).remember(empty);
+    state = empty;
+  }
+
+  /// Opens the current home from an account, without walking the old arrival.
+  ///
+  /// A preferred name is kept for the greeting. Statements that belong to
+  /// durable memory are not written here.
+  Future<bool> arriveFromAccount({required String name}) async {
+    final OnboardingAnswers finished = OnboardingAnswers(
+      step: OnboardingStep.complete,
+      name: name.trim(),
+      mayRemember: name.trim().isNotEmpty,
+      completed: true,
+      heard: const <OnboardingStep>{OnboardingStep.complete},
+    );
+    try {
+      await ref.read(localMemoryProvider).remember(finished);
+    } catch (_) {
+      return false;
+    }
+    state = finished;
+    return true;
+  }
+
   /// Records the end of arrival. False when this step cannot finish yet,
   /// or when the write does not land.
   Future<bool> beginToday() async {

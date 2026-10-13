@@ -3,8 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:supabase_flutter/supabase_flutter.dart';
+
 import 'app.dart';
 import 'core/persistence/local_memory.dart';
+import 'features/join/account_store.dart';
+import 'features/join/supabase_account_gateway.dart';
 import 'theme/app_colors.dart';
 
 Future<void> main() async {
@@ -20,9 +24,27 @@ Future<void> main() async {
     ),
   );
   final SharedPreferences prefs = await SharedPreferences.getInstance();
+  const String supabaseUrl = String.fromEnvironment('SUPABASE_URL');
+  const String supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
+  final bool cloud = supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
+  if (cloud) {
+    await SupabaseAccountGateway.start(
+      url: supabaseUrl,
+      anonKey: supabaseAnonKey,
+    );
+  }
   runApp(
     ProviderScope(
-      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        if (cloud)
+          accountGatewayProvider.overrideWith(
+            (ref) => SupabaseAccountGateway(
+              Supabase.instance.client,
+              AccountStore(prefs),
+            ),
+          ),
+      ],
       child: const InnerloomApp(),
     ),
   );

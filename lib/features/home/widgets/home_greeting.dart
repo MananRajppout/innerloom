@@ -11,10 +11,14 @@ class HomeGreeting extends StatelessWidget {
   Widget build(BuildContext context) {
     final String trimmed = name.trim();
     final String line = trimmed.isEmpty ? '$greeting.' : '$greeting, $trimmed.';
-    return Text(
-      line,
-      textAlign: TextAlign.center,
-      style: Theme.of(context).textTheme.headlineMedium,
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        line,
+        maxLines: 1,
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.headlineMedium,
+      ),
     );
   }
 }
