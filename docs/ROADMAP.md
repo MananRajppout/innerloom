@@ -5,7 +5,7 @@ Frozen sequence. A milestone stays frozen after its commit. Change it only for a
 | Milestone | Status | Commit | Frozen |
 | --- | --- | --- | --- |
 | 1 — Emergency Reset | Complete | `462506c` | Yes |
-| 2 — Join Innerloom | In progress | — | — |
+| 2 — Join Innerloom | Complete | `0c20777` | Yes |
 | 3 — Arrive and reflect this morning | Pending | — | — |
 | 4 — Evening Reflection | Pending | — | — |
 | 5 — Future Self Chat | Pending | — | — |
