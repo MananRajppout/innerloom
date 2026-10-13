@@ -1,3 +1,9 @@
+# Local secrets. Never commit.
+.env
+.env.*
+supabase/.env
+.route-*
+
 # Miscellaneous
 *.class
 *.log

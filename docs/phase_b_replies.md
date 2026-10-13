@@ -56,7 +56,7 @@ On the server, after the route has authenticated the caller, and only from rows 
 3. The phone accepts a generated body only when `ReplyParagraph.accept` returns a paragraph: one line, at most 480 characters, at most one question mark, and none of the forbidden stems. Those stems cover false certainty, diagnosis, motive, prediction, and commands. A suggestion such as "could" can remain. `Go`, `Call`, `Quit`, and `Delete` are rejected when they open a sentence, so "room to go slowly" can remain. Any other field is ignored.
 4. A missing route, a timeout, an invalid body, a second question, or a forbidden stem keeps the Phase A sentence. Finish still saves.
 
-The route calls one model, OpenAI `gpt-4.1-mini-2025-04-14`, once. The key `OPENAI_API_KEY` stays on the server. There is no second provider and no second generation. If the key is missing, the call fails, or the paragraph is rejected, the route returns `unavailable` and the phone keeps the Phase A sentence. Emergency Reset never goes through this route.
+The route calls one model, OpenAI `gpt-4.1-mini-2025-04-14`, once. The key `OPENAI_API_KEY` stays on the server. There is no second provider and no second generation. If the key is missing, the call fails, or the paragraph is rejected, the route returns `unavailable` and the phone keeps the Phase A sentence. The log records the outcome, the reason, the model, and the prompt version. It does not record the answer or the paragraph. Emergency Reset never goes through this route.
 
 ## How generated text cannot change the flow
 
