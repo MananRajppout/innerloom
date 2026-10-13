@@ -21,7 +21,7 @@ Frozen sequence. A milestone stays frozen after its commit. Change it only for a
 
 Future Self Chat is frozen at `62aa01d`. It was implemented before Evening Reflection, on purpose, so the relationship could be tested. The table stays the long-term sequence and is not renumbered. A later stream may change how a paragraph appears. It must still be one reply, stored once.
 
-Evening Reflection is frozen at `6535c04`. A finished evening stays closed until the next day's evening, which opens at 17:00. Memory is the next feature.
+Evening Reflection is frozen at `6535c04`. A finished evening stays closed until the next day's evening, which opens at 17:00. The memory contract is frozen at `a66a7f8`. Milestone 6 is still open. Proposal comes before confirmation, editing, forgetting, and retrieval.
 
 Milestone 3 is two phases. Phase A is frozen at `727a6af`: arrival, the morning, saving, retry, and static replies. The OpenAI reply route is frozen at `2764534`. The Future Self identity is frozen at `54353a1`, with the approved limit against being useful at every cost in `62aa01d`. Phase B may replace the reflective paragraph only. Questions, buttons, and navigation stay as they are. Privacy-safe product analytics starts in Phase A. An internal admin dashboard lands around Milestones 5 and 6, before a public beta. Safety review (emergency wording, resource verification, accessibility, legal review) is a gate before public release, not an internal-alpha blocker.
 
