@@ -8,6 +8,8 @@ import '../../ui/minimal_button.dart';
 import '../../ui/question_input.dart';
 import '../day/day_log.dart';
 import '../day/product_analytics.dart';
+import '../day/reply_paragraph.dart';
+import '../day/reply_source.dart';
 import '../home/home_script.dart';
 import 'morning_script.dart';
 
@@ -36,6 +38,9 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
   bool _failed = false;
   String? _id;
   bool _started = false;
+  bool _askedClosing = false;
+  Object? _generated;
+  int _voiceToken = 0;
 
   @override
   void initState() {
@@ -56,6 +61,46 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
     }
     _started = true;
     ref.read(productAnalyticsProvider).record(AnalyticsEvents.morningStarted);
+    if (_step == 2 && !_askedClosing) {
+      _askedClosing = true;
+      _askMorning();
+    }
+  }
+
+  void _askMorning() {
+    _voiceToken += 1;
+    final int token = _voiceToken;
+    _generated = null;
+    final ReplySource source = ref.read(replySourceProvider);
+    if (!source.configured) {
+      return;
+    }
+    final String intention = _intention.text.trim();
+    final String difficulty = _difficulty.text.trim();
+    source
+        .generate(
+          ReplyRequest.morning(intention: intention, difficulty: difficulty),
+        )
+        .then((Object? body) {
+          if (!mounted || token != _voiceToken || _step != 2) {
+            return;
+          }
+          if (_intention.text.trim() != intention ||
+              _difficulty.text.trim() != difficulty) {
+            return;
+          }
+          setState(() => _generated = body);
+        }, onError: (Object _, StackTrace _) {});
+  }
+
+  String _morningLine() {
+    return ReplyVoice.morning(
+      fixed: MorningScript.reply(
+        intention: _intention.text,
+        difficulty: _difficulty.text,
+      ),
+      generated: _generated,
+    );
   }
 
   @override
@@ -82,6 +127,7 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
       return;
     }
     setState(() => _step = 2);
+    _askMorning();
     await _keepDraft();
   }
 
@@ -109,6 +155,7 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
       _busy = true;
       _failed = false;
     });
+    _voiceToken += 1;
     final DateTime now = widget.now();
     _id ??= 'morning-${now.microsecondsSinceEpoch}';
     final String intention = _intention.text.trim();
@@ -121,10 +168,7 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
         if (intention.isNotEmpty) intention,
         if (difficulty.isNotEmpty) difficulty,
       ].join('\n'),
-      response: MorningScript.reply(
-        intention: intention,
-        difficulty: difficulty,
-      ),
+      response: _morningLine(),
       status: DayStatus.pending,
       createdAt: now.toUtc().toIso8601String(),
     );
@@ -158,7 +202,6 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
   Widget build(BuildContext context) {
     final TextTheme text = Theme.of(context).textTheme;
     final String intention = _intention.text.trim();
-    final String difficulty = _difficulty.text.trim();
     return ConversationPage(
       footer: _step == 2
           ? MinimalButton(
@@ -195,7 +238,7 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
             ),
           if (_step == 2) ...<Widget>[
             Text(
-              MorningScript.reply(intention: intention, difficulty: difficulty),
+              _morningLine(),
               textAlign: TextAlign.center,
               style: text.bodyLarge?.copyWith(color: AppColors.textSecondary),
             ),
@@ -212,7 +255,11 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
               QuestionInput(
                 controller: _intention,
                 hint: MorningScript.intentionHint,
-                onChanged: (_) => setState(() {}),
+                onChanged: (_) {
+                  _voiceToken += 1;
+                  _generated = null;
+                  setState(() {});
+                },
               ),
             ],
           ],

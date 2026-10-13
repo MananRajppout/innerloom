@@ -19,6 +19,8 @@ import '../../../ui/minimal_button.dart';
 import '../../../ui/question_input.dart';
 import '../../../ui/quiet_fade.dart';
 import '../../day/day_log.dart';
+import '../../day/reply_paragraph.dart';
+import '../../day/reply_source.dart';
 import '../../morning/morning_screen.dart';
 import '../../morning/morning_script.dart';
 
@@ -57,6 +59,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool _saveFailed = false;
   bool _replied = false;
   String? _arrivalId;
+  Object? _generated;
+  int _voiceToken = 0;
   final TextEditingController _wordsField = TextEditingController();
   final TextEditingController _moreField = TextEditingController();
 
@@ -201,13 +205,52 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _words = _selected == null ? _wordsField.text : _words;
       _more = _selected == null ? '' : _moreField.text;
       _replied = true;
+      _generated = null;
     });
+    _askArrival();
+  }
+
+  void _askArrival() {
+    _voiceToken += 1;
+    final int token = _voiceToken;
+    final ReplySource source = ref.read(replySourceProvider);
+    if (!source.configured) {
+      return;
+    }
+    source
+        .generate(
+          ReplyRequest.arrival(
+            card: _selected == null ? '' : HomeScript.label(_selected!),
+            words: _words,
+            more: _more,
+          ),
+        )
+        .then((Object? body) {
+          if (!mounted || token != _voiceToken) {
+            return;
+          }
+          setState(() => _generated = body);
+        }, onError: (Object _, StackTrace _) {});
+  }
+
+  String _arrivalLine() {
+    return ReplyVoice.arrival(
+      fixed: HomeScript.acknowledge(
+        arrival: _selected,
+        words: _words,
+        more: _more,
+      ),
+      support: HomeScript.needsSupport('$_words $_more'),
+      supportLine: HomeScript.danger,
+      generated: _generated,
+    );
   }
 
   Future<void> _saveArrival() async {
     if (_saving) {
       return;
     }
+    _voiceToken += 1;
     setState(() {
       _saving = true;
       _saveFailed = false;
@@ -228,11 +271,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             kind: DayKind.arrival,
             reflectionDate: DayLog.dateOf(now),
             userText: userText,
-            response: HomeScript.acknowledge(
-              arrival: _selected,
-              words: _words,
-              more: _more,
-            ),
+            response: _arrivalLine(),
             status: DayStatus.pending,
             createdAt: now.toUtc().toIso8601String(),
           ),
@@ -520,11 +559,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   Widget _reply(TextTheme text) {
-    final String line = HomeScript.acknowledge(
-      arrival: _selected,
-      words: _words,
-      more: _more,
-    );
+    final String line = _arrivalLine();
     return KeyedSubtree(
       key: _responseKey,
       child: Column(
