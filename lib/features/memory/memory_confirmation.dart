@@ -111,6 +111,36 @@ class ConfirmedMemories {
     return memory;
   }
 
+  /// Replaces the wording of one confirmed line.
+  ///
+  /// Editing replaces the previous memory. Future Self does not preserve hidden
+  /// copies or combine old and new wording. The earlier words are not kept
+  /// beside the new ones, and nothing outside this line is rewritten. An empty
+  /// sentence does not remove it.
+  Future<ConfirmedMemory?> revise(String id, String text) async {
+    final String sentence = text.trim();
+    if (sentence.isEmpty || id.isEmpty) {
+      return null;
+    }
+    final List<ConfirmedMemory> lines = read();
+    final int index = lines.indexWhere((ConfirmedMemory line) => line.id == id);
+    if (index < 0) {
+      return null;
+    }
+    final ConfirmedMemory current = lines[index];
+    if (MemoryProposal.sameWording(current.text, sentence)) {
+      return current;
+    }
+    final ConfirmedMemory next = ConfirmedMemory(
+      id: current.id,
+      text: sentence,
+      confirmedAt: current.confirmedAt,
+    );
+    lines[index] = next;
+    await _write(lines);
+    return next;
+  }
+
   /// Takes the promise back. The line is gone.
   Future<void> withdraw(String id) async {
     final List<ConfirmedMemory> next = read()

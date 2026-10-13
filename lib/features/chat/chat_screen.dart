@@ -11,6 +11,8 @@ import '../day/product_analytics.dart';
 import '../day/reply_paragraph.dart';
 import '../home/home_script.dart';
 import '../memory/memory_confirmation.dart';
+import '../memory/memory_edit.dart';
+import '../memory/memory_edit_step.dart';
 import '../memory/memory_promise_note.dart';
 import '../memory/memory_proposal.dart';
 import '../memory/memory_proposal_step.dart';
@@ -38,6 +40,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   int _voice = 0;
   String? _proposal;
   String? _promiseId;
+  String? _editId;
+  bool _pickingMemory = false;
 
   @override
   void initState() {
@@ -196,10 +200,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               });
               return;
             }
+            final ConfirmedMemory? correction = proposeFrom == null
+                ? null
+                : MemoryEdit.correction(
+                    text: proposeFrom,
+                    lines: ConfirmedMemories(
+                      ref.read(sharedPreferencesProvider),
+                    ).read(),
+                  );
             if (!mounted || voice != _voice) {
               return;
             }
-            setState(() => _busy = false);
+            setState(() {
+              _busy = false;
+              _editId = correction?.id;
+            });
           },
           onError: (Object _) {
             if (!mounted || voice != _voice) {
@@ -217,6 +232,47 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     context.go('/home');
   }
 
+  void _openKept() {
+    if (_busy) {
+      return;
+    }
+    final List<ConfirmedMemory> lines = ConfirmedMemories(
+      ref.read(sharedPreferencesProvider),
+    ).read();
+    if (lines.isEmpty) {
+      return;
+    }
+    setState(() {
+      if (lines.length == 1) {
+        _editId = lines.single.id;
+        _pickingMemory = false;
+      } else {
+        _editId = null;
+        _pickingMemory = true;
+      }
+    });
+  }
+
+  void _closeEdit() {
+    setState(() {
+      _editId = null;
+      _pickingMemory = false;
+    });
+  }
+
+  Future<void> _replaceMemory(String next) async {
+    final String? id = _editId;
+    if (id == null || next.trim().isEmpty) {
+      return;
+    }
+    await ConfirmedMemories(ref.read(sharedPreferencesProvider))
+        .revise(id, next);
+    if (!mounted) {
+      return;
+    }
+    _closeEdit();
+  }
+
   @override
   Widget build(BuildContext context) {
     final TextTheme text = Theme.of(context).textTheme;
@@ -226,6 +282,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         .join(' ');
     final bool support = HomeScript.needsSupport(spoken);
     final String? proposal = _proposal;
+    final List<ConfirmedMemory> kept = ConfirmedMemories(
+      ref.read(sharedPreferencesProvider),
+    ).read();
     if (proposal != null) {
       return PopScope(
         canPop: false,
@@ -244,6 +303,52 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           onDecline: () {
             _declineProposal();
           },
+        ),
+      );
+    }
+    final String? editId = _editId;
+    if (editId != null) {
+      ConfirmedMemory? editing;
+      for (final ConfirmedMemory line in kept) {
+        if (line.id == editId) {
+          editing = line;
+        }
+      }
+      if (editing != null) {
+        return PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (bool didPop, Object? result) {
+            if (!didPop) {
+              _leave();
+            }
+          },
+          child: MemoryEditStep(
+            line: editing.text,
+            onReplace: (String next) {
+              _replaceMemory(next);
+            },
+            onDecline: _closeEdit,
+          ),
+        );
+      }
+    }
+    if (_pickingMemory && kept.length > 1) {
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (bool didPop, Object? result) {
+          if (!didPop) {
+            _leave();
+          }
+        },
+        child: MemoryEditList(
+          lines: kept,
+          onChoose: (String id) {
+            setState(() {
+              _editId = id;
+              _pickingMemory = false;
+            });
+          },
+          onDecline: _closeEdit,
         ),
       );
     }
@@ -356,6 +461,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   label: ChatScript.send,
                   onPressed: _busy ? null : () => _send(),
                 ),
+                if (_promiseId == null && kept.isNotEmpty)
+                  TextButton(
+                    onPressed: _busy ? null : _openKept,
+                    child: const Text(MemoryEdit.place),
+                  ),
                 TextButton(
                   onPressed: _leave,
                   child: const Text(ChatScript.leave),

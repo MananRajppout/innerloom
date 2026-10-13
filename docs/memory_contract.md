@@ -78,6 +78,8 @@ Correction replaces the old wording. The new words are the ones that count. Futu
 
 The person can correct a line in the place where memories are kept, and they can correct it by saying that the stored line is wrong. Either way, the next use follows the correction. "That isn't what I meant" is enough.
 
+Future Self remembers what the user means now, not what they once believed.
+
 What they wrote in an older reflection stays as they wrote it then. A correction changes what may be used later. It does not rewrite history.
 
 ## How a memory is forgotten
