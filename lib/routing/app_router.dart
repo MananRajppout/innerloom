@@ -6,6 +6,7 @@ import '../features/future_self/widgets/presence_shell.dart';
 import '../features/home/home_day.dart';
 import '../features/onboarding/onboarding_flow.dart';
 import '../features/onboarding/providers/onboarding_controller.dart';
+import '../features/reset/reset_screen.dart';
 
 /// One router for this launch.
 ///
@@ -25,6 +26,9 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
     redirect: (context, GoRouterState state) {
       final bool done = ref.read(onboardingProvider).completed;
       final String path = state.uri.path;
+      if (path == '/reset') {
+        return null;
+      }
       if (path == '/home' && !done) {
         return '/';
       }
@@ -36,7 +40,10 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
     routes: <RouteBase>[
       ShellRoute(
         builder: (context, state, child) {
-          return PresenceShell(child: child);
+          return PresenceShell(
+            showReset: state.uri.path != '/reset',
+            child: child,
+          );
         },
         routes: <RouteBase>[
           GoRoute(
@@ -48,6 +55,11 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
             path: '/home',
             name: 'home',
             builder: (context, state) => const HomeDay(),
+          ),
+          GoRoute(
+            path: '/reset',
+            name: 'reset',
+            builder: (context, state) => const ResetScreen(),
           ),
         ],
       ),

@@ -25,3 +25,7 @@ flutter build apk --release
 The apk is `build/app/outputs/flutter-apk/app-release.apk`.
 
 Release builds require that keystore and `android/key.properties`. If either is missing, the release build fails. Debug builds are unchanged.
+
+## Before public release
+
+Safety review is a launch gate. It covers emergency wording, resource verification, accessibility, and legal review. The internal alpha registry is not that review.
