@@ -12,6 +12,8 @@ import '../day/product_analytics.dart';
 import '../day/reply_paragraph.dart';
 import '../day/reply_source.dart';
 import '../home/home_script.dart';
+import '../memory/memory_confirmation.dart';
+import '../memory/memory_promise_note.dart';
 import '../memory/memory_proposal.dart';
 import '../memory/memory_proposal_step.dart';
 import 'morning_script.dart';
@@ -45,6 +47,8 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
   Object? _generated;
   int _voiceToken = 0;
   String? _proposal;
+  String? _promiseId;
+  bool _saved = false;
 
   @override
   void initState() {
@@ -139,6 +143,10 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
     if (_busy) {
       return;
     }
+    if (_saved) {
+      widget.onClose();
+      return;
+    }
     if (_step == 0) {
       await _keepDraft();
       widget.onClose();
@@ -188,6 +196,7 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
       return;
     }
     await _log.clearDraft();
+    _saved = true;
     ref.read(productAnalyticsProvider).record(AnalyticsEvents.morningFinished);
     final String? proposal = MemoryProposal.offer(
       text: saved.userText,
@@ -215,6 +224,37 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
     widget.onClose();
   }
 
+  Future<void> _keepProposal() async {
+    final String? line = _proposal;
+    if (line == null || _busy) {
+      return;
+    }
+    setState(() => _busy = true);
+    final ConfirmedMemory? memory = await ConfirmedMemories(
+      ref.read(sharedPreferencesProvider),
+    ).keep(line);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _busy = false;
+      _proposal = null;
+      _promiseId = memory?.id;
+    });
+  }
+
+  Future<void> _releasePromise() async {
+    final String? id = _promiseId;
+    if (id == null) {
+      return;
+    }
+    await ConfirmedMemories(ref.read(sharedPreferencesProvider)).withdraw(id);
+    if (!mounted) {
+      return;
+    }
+    setState(() => _promiseId = null);
+  }
+
   Future<void> _skip() async {
     if (_step == 0) {
       _intention.text = '';
@@ -230,6 +270,11 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
     if (proposal != null) {
       return MemoryProposalStep(
         line: proposal,
+        onKeep: _busy
+            ? null
+            : () {
+                _keepProposal();
+              },
         onDecline: () {
           _declineProposal();
         },
@@ -241,7 +286,11 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
       footer: _step == 2
           ? MinimalButton(
               label: _failed ? HomeScript.retry : MorningScript.finish,
-              onPressed: _busy ? null : _finish,
+              onPressed: _busy
+                  ? null
+                  : _saved
+                  ? widget.onClose
+                  : _finish,
             )
           : MinimalButton(
               label: MorningScript.continueLabel,
@@ -277,7 +326,13 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
               textAlign: TextAlign.center,
               style: text.bodyLarge?.copyWith(color: AppColors.textSecondary),
             ),
-            if (intention.isNotEmpty) ...<Widget>[
+            if (_promiseId != null)
+              MemoryPromiseNote(
+                onRelease: () {
+                  _releasePromise();
+                },
+              ),
+            if (!_saved && intention.isNotEmpty) ...<Widget>[
               const SizedBox(height: AppSpacing.lg),
               Text(
                 MorningScript.keep,

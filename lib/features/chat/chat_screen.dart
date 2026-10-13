@@ -10,6 +10,8 @@ import '../../ui/question_input.dart';
 import '../day/product_analytics.dart';
 import '../day/reply_paragraph.dart';
 import '../home/home_script.dart';
+import '../memory/memory_confirmation.dart';
+import '../memory/memory_promise_note.dart';
 import '../memory/memory_proposal.dart';
 import '../memory/memory_proposal_step.dart';
 import 'chat_log.dart';
@@ -35,6 +37,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   bool _failed = false;
   int _voice = 0;
   String? _proposal;
+  String? _promiseId;
 
   @override
   void initState() {
@@ -74,6 +77,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       _failed = false;
       _busy = true;
       _voice = voice;
+      _promiseId = null;
     });
     await _remember();
     if (!mounted || voice != _voice) {
@@ -92,6 +96,37 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       return;
     }
     setState(() => _proposal = null);
+  }
+
+  Future<void> _keepProposal() async {
+    final String? line = _proposal;
+    if (line == null || _busy) {
+      return;
+    }
+    setState(() => _busy = true);
+    final ConfirmedMemory? memory = await ConfirmedMemories(
+      ref.read(sharedPreferencesProvider),
+    ).keep(line);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _busy = false;
+      _proposal = null;
+      _promiseId = memory?.id;
+    });
+  }
+
+  Future<void> _releasePromise() async {
+    final String? id = _promiseId;
+    if (id == null) {
+      return;
+    }
+    await ConfirmedMemories(ref.read(sharedPreferencesProvider)).withdraw(id);
+    if (!mounted) {
+      return;
+    }
+    setState(() => _promiseId = null);
   }
 
   void _retry() {
@@ -201,6 +236,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         },
         child: MemoryProposalStep(
           line: proposal,
+          onKeep: _busy
+              ? null
+              : () {
+                  _keepProposal();
+                },
           onDecline: () {
             _declineProposal();
           },
@@ -280,6 +320,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     child: const Text(ChatScript.retry),
                   ),
                 ],
+                if (_promiseId != null)
+                  MemoryPromiseNote(
+                    onRelease: () {
+                      _releasePromise();
+                    },
+                  ),
                 if (support) ...<Widget>[
                   const SizedBox(height: AppSpacing.md),
                   Text(HomeScript.danger, style: text.bodyMedium),

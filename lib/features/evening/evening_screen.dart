@@ -10,6 +10,8 @@ import '../../ui/question_input.dart';
 import '../day/day_log.dart';
 import '../day/reply_paragraph.dart';
 import '../home/home_script.dart';
+import '../memory/memory_confirmation.dart';
+import '../memory/memory_promise_note.dart';
 import '../memory/memory_proposal.dart';
 import '../memory/memory_proposal_step.dart';
 import 'evening_script.dart';
@@ -43,6 +45,8 @@ class _EveningScreenState extends ConsumerState<EveningScreen> {
   Object? _generated;
   int _voiceToken = 0;
   String? _proposal;
+  String? _promiseId;
+  bool _saved = false;
 
   @override
   void initState() {
@@ -134,6 +138,10 @@ class _EveningScreenState extends ConsumerState<EveningScreen> {
     if (_busy) {
       return;
     }
+    if (_saved) {
+      widget.onClose();
+      return;
+    }
     if (_step == 0) {
       await _keepDraft();
       widget.onClose();
@@ -185,6 +193,7 @@ class _EveningScreenState extends ConsumerState<EveningScreen> {
       return;
     }
     await _log.clearEveningDraft();
+    _saved = true;
     final String? proposal = MemoryProposal.offer(
       text: saved.userText,
       alreadyOffered: false,
@@ -211,6 +220,37 @@ class _EveningScreenState extends ConsumerState<EveningScreen> {
     widget.onClose();
   }
 
+  Future<void> _keepProposal() async {
+    final String? line = _proposal;
+    if (line == null || _busy) {
+      return;
+    }
+    setState(() => _busy = true);
+    final ConfirmedMemory? memory = await ConfirmedMemories(
+      ref.read(sharedPreferencesProvider),
+    ).keep(line);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _busy = false;
+      _proposal = null;
+      _promiseId = memory?.id;
+    });
+  }
+
+  Future<void> _releasePromise() async {
+    final String? id = _promiseId;
+    if (id == null) {
+      return;
+    }
+    await ConfirmedMemories(ref.read(sharedPreferencesProvider)).withdraw(id);
+    if (!mounted) {
+      return;
+    }
+    setState(() => _promiseId = null);
+  }
+
   Future<void> _skip() async {
     if (_step == 0) {
       _stayed.text = '';
@@ -226,6 +266,11 @@ class _EveningScreenState extends ConsumerState<EveningScreen> {
     if (proposal != null) {
       return MemoryProposalStep(
         line: proposal,
+        onKeep: _busy
+            ? null
+            : () {
+                _keepProposal();
+              },
         onDecline: () {
           _declineProposal();
         },
@@ -236,7 +281,11 @@ class _EveningScreenState extends ConsumerState<EveningScreen> {
       footer: _step == 2
           ? MinimalButton(
               label: _failed ? HomeScript.retry : EveningScript.leave,
-              onPressed: _busy ? null : _finish,
+              onPressed: _busy
+                  ? null
+                  : _saved
+                  ? widget.onClose
+                  : _finish,
             )
           : MinimalButton(
               label: EveningScript.continueLabel,
@@ -266,12 +315,19 @@ class _EveningScreenState extends ConsumerState<EveningScreen> {
               hint: EveningScript.unfinishedHint,
               onChanged: (_) => _keepDraft(),
             ),
-          if (_step == 2)
+          if (_step == 2) ...<Widget>[
             Text(
               _line(),
               textAlign: TextAlign.center,
               style: text.bodyLarge?.copyWith(color: AppColors.textSecondary),
             ),
+            if (_promiseId != null)
+              MemoryPromiseNote(
+                onRelease: () {
+                  _releasePromise();
+                },
+              ),
+          ],
           if (_failed) ...<Widget>[
             const SizedBox(height: AppSpacing.md),
             Text(
