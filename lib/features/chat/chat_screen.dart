@@ -1,0 +1,263 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../theme/app_colors.dart';
+import '../../theme/app_spacing.dart';
+import '../../ui/minimal_button.dart';
+import '../../ui/question_input.dart';
+import '../day/product_analytics.dart';
+import '../day/reply_paragraph.dart';
+import '../home/home_script.dart';
+import 'chat_log.dart';
+import 'chat_script.dart';
+import 'chat_source.dart';
+
+/// One conversation. History is the transcript. Nothing older is retrieved.
+///
+/// One person line is followed by one reply, stored once. A later stream may
+/// change how that paragraph appears. It must not write another turn by itself.
+class ChatScreen extends ConsumerStatefulWidget {
+  const ChatScreen({super.key});
+
+  @override
+  ConsumerState<ChatScreen> createState() => _ChatScreenState();
+}
+
+class _ChatScreenState extends ConsumerState<ChatScreen> {
+  final TextEditingController _words = TextEditingController();
+  final List<ChatLine> _lines = <ChatLine>[];
+  bool _opened = false;
+  bool _busy = false;
+  bool _failed = false;
+  int _voice = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _lines.addAll(ref.read(chatLogProvider).read());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_opened) {
+      return;
+    }
+    _opened = true;
+    ref.read(productAnalyticsProvider).record(AnalyticsEvents.chatStarted);
+  }
+
+  @override
+  void dispose() {
+    _words.dispose();
+    super.dispose();
+  }
+
+  Future<void> _remember() {
+    return ref.read(chatLogProvider).write(_lines);
+  }
+
+  Future<void> _send() async {
+    final String text = _words.text.trim();
+    if (_busy || text.isEmpty) {
+      return;
+    }
+    final int voice = _voice + 1;
+    setState(() {
+      _lines.add(ChatLine(role: 'person', text: text));
+      _words.clear();
+      _failed = false;
+      _busy = true;
+      _voice = voice;
+    });
+    await _remember();
+    if (!mounted || voice != _voice) {
+      return;
+    }
+    _ask(voice);
+  }
+
+  void _retry() {
+    if (_busy || _lines.isEmpty) {
+      return;
+    }
+    setState(() {
+      _failed = false;
+      _busy = true;
+      _voice++;
+    });
+    _ask(_voice);
+  }
+
+  void _ask(int voice) {
+    final ChatSource source = ref.read(chatSourceProvider);
+    if (!source.configured) {
+      if (mounted && voice == _voice) {
+        setState(() {
+          _busy = false;
+          _failed = true;
+        });
+      }
+      return;
+    }
+    source
+        .reply(ChatRequest(List<ChatLine>.of(_lines)))
+        .then(
+          (Object? generated) {
+            if (!mounted || voice != _voice) {
+              return;
+            }
+            final String? paragraph = ReplyParagraph.accept(generated);
+            setState(() {
+              _busy = false;
+              if (paragraph == null) {
+                _failed = true;
+                return;
+              }
+              _failed = false;
+              _lines.add(ChatLine(role: 'reply', text: paragraph));
+            });
+            if (paragraph != null) {
+              _remember();
+            }
+          },
+          onError: (Object _) {
+            if (!mounted || voice != _voice) {
+              return;
+            }
+            setState(() {
+              _busy = false;
+              _failed = true;
+            });
+          },
+        );
+  }
+
+  void _leave() {
+    context.go('/home');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme text = Theme.of(context).textTheme;
+    final String spoken = _lines
+        .where((ChatLine line) => line.role == 'person')
+        .map((ChatLine line) => line.text)
+        .join(' ');
+    final bool support = HomeScript.needsSupport(spoken);
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (bool didPop, Object? result) {
+        if (!didPop) {
+          _leave();
+        }
+      },
+      child: Column(
+        children: <Widget>[
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.screen,
+                AppSpacing.lg,
+                AppSpacing.screen,
+                AppSpacing.md,
+              ),
+              children: <Widget>[
+                if (_lines.isEmpty) ...<Widget>[
+                  Text(
+                    ChatScript.invitation,
+                    textAlign: TextAlign.center,
+                    style: text.bodyLarge,
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    ChatScript.begin,
+                    textAlign: TextAlign.center,
+                    style: text.bodyMedium?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
+                for (final ChatLine line in _lines) ...<Widget>[
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    line.text,
+                    style: text.bodyLarge?.copyWith(
+                      color: line.role == 'person'
+                          ? AppColors.textSecondary
+                          : AppColors.textPrimary,
+                    ),
+                  ),
+                ],
+                if (_busy) ...<Widget>[
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    ChatScript.preparing,
+                    style: text.bodyMedium?.copyWith(
+                      color: AppColors.textTertiary,
+                    ),
+                  ),
+                ],
+                if (_failed) ...<Widget>[
+                  const SizedBox(height: AppSpacing.md),
+                  Text(
+                    ChatScript.unavailable,
+                    style: text.bodyMedium?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    ChatScript.kept,
+                    style: text.bodyMedium?.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: _retry,
+                    child: const Text(ChatScript.retry),
+                  ),
+                ],
+                if (support) ...<Widget>[
+                  const SizedBox(height: AppSpacing.md),
+                  Text(HomeScript.danger, style: text.bodyMedium),
+                ],
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.screen,
+              AppSpacing.sm,
+              AppSpacing.screen,
+              AppSpacing.xl,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                QuestionInput(
+                  key: const ValueKey<String>('chat-words'),
+                  controller: _words,
+                  hint: ChatScript.hint,
+                  onSubmitted: () {
+                    _send();
+                  },
+                ),
+                const SizedBox(height: AppSpacing.md),
+                MinimalButton(
+                  label: ChatScript.send,
+                  onPressed: _busy ? null : () => _send(),
+                ),
+                TextButton(
+                  onPressed: _leave,
+                  child: const Text(ChatScript.leave),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

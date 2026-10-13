@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/chat/chat_screen.dart';
 import '../features/future_self/widgets/presence_shell.dart';
 import '../features/home/home_day.dart';
 import '../features/join/account_store.dart';
@@ -38,7 +39,7 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
       if (path == '/reset') {
         return null;
       }
-      if (path == '/home' && !done) {
+      if ((path == '/home' || path == '/chat') && !done) {
         return '/';
       }
       if (path == '/' && done) {
@@ -64,6 +65,11 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
             path: '/home',
             name: 'home',
             builder: (context, state) => const HomeDay(),
+          ),
+          GoRoute(
+            path: '/chat',
+            name: 'chat',
+            builder: (context, state) => const ChatScreen(),
           ),
           GoRoute(
             path: '/reset',

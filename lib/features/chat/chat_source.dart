@@ -1,0 +1,62 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'chat_log.dart';
+
+/// What the phone may send. The prompt stays on the server.
+class ChatRequest {
+  const ChatRequest(this.lines);
+
+  static const int lineLimit = 24;
+  static const int textLimit = 500;
+
+  final List<ChatLine> lines;
+
+  Map<String, Object> toJson() {
+    final Iterable<ChatLine> recent = lines.length <= lineLimit
+        ? lines
+        : lines.sublist(lines.length - lineLimit);
+    return <String, Object>{
+      'turns': recent
+          .map(
+            (ChatLine line) => <String, String>{
+              'role': line.role,
+              'text': _clip(line.text),
+            },
+          )
+          .toList(growable: false),
+    };
+  }
+
+  static String _clip(String value) {
+    final String trimmed = value.trim();
+    if (trimmed.length <= textLimit) {
+      return trimmed;
+    }
+    return trimmed.substring(0, textLimit);
+  }
+}
+
+/// An authorised chat route. [configured] is false until that route is wired.
+abstract interface class ChatSource {
+  bool get configured;
+
+  /// A map the paragraph checker understands, or null when no reply is ready.
+  Future<Object?> reply(ChatRequest request);
+}
+
+/// No network call. The person's words stay, and no paragraph is invented.
+class FixedChatSource implements ChatSource {
+  const FixedChatSource();
+
+  @override
+  bool get configured => false;
+
+  @override
+  Future<Object?> reply(ChatRequest request) async {
+    return null;
+  }
+}
+
+final Provider<ChatSource> chatSourceProvider = Provider<ChatSource>((Ref ref) {
+  return const FixedChatSource();
+});

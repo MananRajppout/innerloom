@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../theme/app_colors.dart';
 import '../../../theme/app_spacing.dart';
@@ -18,6 +19,7 @@ import '../widgets/home_greeting.dart';
 import '../../../ui/minimal_button.dart';
 import '../../../ui/question_input.dart';
 import '../../../ui/quiet_fade.dart';
+import '../../chat/chat_script.dart';
 import '../../day/day_log.dart';
 import '../../day/reply_paragraph.dart';
 import '../../day/reply_source.dart';
@@ -449,6 +451,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         _reflecting = true;
                       });
                     }),
+                  _door(text, ChatScript.door, () => context.push('/chat')),
                 ],
               ],
             ),
