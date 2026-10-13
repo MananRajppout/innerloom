@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/persistence/local_memory.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../ui/minimal_button.dart';
@@ -9,6 +10,8 @@ import '../../ui/question_input.dart';
 import '../day/product_analytics.dart';
 import '../day/reply_paragraph.dart';
 import '../home/home_script.dart';
+import '../memory/memory_proposal.dart';
+import '../memory/memory_proposal_step.dart';
 import 'chat_log.dart';
 import 'chat_script.dart';
 import 'chat_source.dart';
@@ -31,6 +34,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   bool _busy = false;
   bool _failed = false;
   int _voice = 0;
+  String? _proposal;
 
   @override
   void initState() {
@@ -75,7 +79,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (!mounted || voice != _voice) {
       return;
     }
-    _ask(voice);
+    _ask(voice, proposeFrom: text);
+  }
+
+  Future<void> _declineProposal() async {
+    final String? line = _proposal;
+    if (line != null) {
+      await DeclinedProposals(ref.read(sharedPreferencesProvider))
+          .remember(line);
+    }
+    if (!mounted) {
+      return;
+    }
+    setState(() => _proposal = null);
   }
 
   void _retry() {
@@ -87,10 +103,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       _busy = true;
       _voice++;
     });
-    _ask(_voice);
+    String? lastPerson;
+    for (final ChatLine line in _lines) {
+      if (line.role == 'person') {
+        lastPerson = line.text;
+      }
+    }
+    _ask(_voice, proposeFrom: lastPerson);
   }
 
-  void _ask(int voice) {
+  void _ask(int voice, {String? proposeFrom}) {
     final ChatSource source = ref.read(chatSourceProvider);
     if (!source.configured) {
       if (mounted && voice == _voice) {
@@ -104,23 +126,45 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     source
         .reply(ChatRequest(List<ChatLine>.of(_lines)))
         .then(
-          (Object? generated) {
+          (Object? generated) async {
             if (!mounted || voice != _voice) {
               return;
             }
             final String? paragraph = ReplyParagraph.accept(generated);
-            setState(() {
-              _busy = false;
-              if (paragraph == null) {
+            if (paragraph == null) {
+              setState(() {
+                _busy = false;
                 _failed = true;
+              });
+              return;
+            }
+            _lines.add(ChatLine(role: 'reply', text: paragraph));
+            _failed = false;
+            _remember();
+            final String? proposal = proposeFrom == null
+                ? null
+                : MemoryProposal.offer(
+                    text: proposeFrom,
+                    alreadyOffered: ref.read(chatLogProvider).proposalOffered,
+                    declined: DeclinedProposals(
+                      ref.read(sharedPreferencesProvider),
+                    ).read(),
+                  );
+            if (proposal != null) {
+              await ref.read(chatLogProvider).markProposalOffered();
+              if (!mounted || voice != _voice) {
                 return;
               }
-              _failed = false;
-              _lines.add(ChatLine(role: 'reply', text: paragraph));
-            });
-            if (paragraph != null) {
-              _remember();
+              setState(() {
+                _busy = false;
+                _proposal = proposal;
+              });
+              return;
             }
+            if (!mounted || voice != _voice) {
+              return;
+            }
+            setState(() => _busy = false);
           },
           onError: (Object _) {
             if (!mounted || voice != _voice) {
@@ -146,6 +190,23 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         .map((ChatLine line) => line.text)
         .join(' ');
     final bool support = HomeScript.needsSupport(spoken);
+    final String? proposal = _proposal;
+    if (proposal != null) {
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (bool didPop, Object? result) {
+          if (!didPop) {
+            _leave();
+          }
+        },
+        child: MemoryProposalStep(
+          line: proposal,
+          onDecline: () {
+            _declineProposal();
+          },
+        ),
+      );
+    }
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (bool didPop, Object? result) {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/persistence/local_memory.dart';
 import '../../theme/app_colors.dart';
 import '../../theme/app_spacing.dart';
 import '../../ui/conversation_page.dart';
@@ -11,6 +12,8 @@ import '../day/product_analytics.dart';
 import '../day/reply_paragraph.dart';
 import '../day/reply_source.dart';
 import '../home/home_script.dart';
+import '../memory/memory_proposal.dart';
+import '../memory/memory_proposal_step.dart';
 import 'morning_script.dart';
 
 /// Two optional prompts, one static reply, then home.
@@ -41,6 +44,7 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
   bool _askedClosing = false;
   Object? _generated;
   int _voiceToken = 0;
+  String? _proposal;
 
   @override
   void initState() {
@@ -185,7 +189,29 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
     }
     await _log.clearDraft();
     ref.read(productAnalyticsProvider).record(AnalyticsEvents.morningFinished);
+    final String? proposal = MemoryProposal.offer(
+      text: saved.userText,
+      alreadyOffered: false,
+      declined: DeclinedProposals(ref.read(sharedPreferencesProvider)).read(),
+    );
+    if (proposal != null) {
+      setState(() {
+        _busy = false;
+        _proposal = proposal;
+      });
+      widget.onSaved();
+      return;
+    }
     widget.onSaved();
+    widget.onClose();
+  }
+
+  Future<void> _declineProposal() async {
+    final String? line = _proposal;
+    if (line != null) {
+      await DeclinedProposals(ref.read(sharedPreferencesProvider))
+          .remember(line);
+    }
     widget.onClose();
   }
 
@@ -200,6 +226,15 @@ class _MorningScreenState extends ConsumerState<MorningScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final String? proposal = _proposal;
+    if (proposal != null) {
+      return MemoryProposalStep(
+        line: proposal,
+        onDecline: () {
+          _declineProposal();
+        },
+      );
+    }
     final TextTheme text = Theme.of(context).textTheme;
     final String intention = _intention.text.trim();
     return ConversationPage(

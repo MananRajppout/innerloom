@@ -38,6 +38,7 @@ class ChatLog {
   ChatLog(this._preferences);
 
   static const String key = 'chat.lines';
+  static const String proposalOfferedKey = 'chat.proposalOffered';
 
   final SharedPreferences _preferences;
 
@@ -58,6 +59,12 @@ class ChatLog {
     } catch (_) {
       return const <ChatLine>[];
     }
+  }
+
+  bool get proposalOffered => _preferences.getBool(proposalOfferedKey) ?? false;
+
+  Future<void> markProposalOffered() {
+    return _preferences.setBool(proposalOfferedKey, true);
   }
 
   Future<void> write(List<ChatLine> lines) {
