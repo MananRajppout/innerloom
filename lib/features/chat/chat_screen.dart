@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/persistence/local_memory.dart';
 import '../../theme/app_colors.dart';
@@ -18,11 +21,13 @@ import '../memory/memory_forget_step.dart';
 import '../memory/memory_promise_note.dart';
 import '../memory/memory_proposal.dart';
 import '../memory/memory_proposal_step.dart';
+import '../memory/memory_retrieval.dart';
 import 'chat_log.dart';
 import 'chat_script.dart';
 import 'chat_source.dart';
 
-/// One conversation. History is the transcript. Nothing older is retrieved.
+/// One conversation. History is the transcript. At most one confirmed sentence
+/// may be offered with a reply. The model does not browse the store.
 ///
 /// One person line is followed by one reply, stored once. A later stream may
 /// change how that paragraph appears. It must not write another turn by itself.
@@ -70,6 +75,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   Future<void> _remember() {
     return ref.read(chatLogProvider).write(_lines);
+  }
+
+  List<ConfirmedMemory> _kept() {
+    try {
+      return ConfirmedMemories(ref.read(sharedPreferencesProvider)).read();
+    } catch (_) {
+      return const <ConfirmedMemory>[];
+    }
   }
 
   Future<void> _send() async {
@@ -165,8 +178,27 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       }
       return;
     }
+    final SharedPreferences preferences = ref.read(sharedPreferencesProvider);
+    String? sentence;
+    try {
+      sentence = MemoryRetrieval.fromAccount(
+        preferences: preferences,
+        message: _lines.isEmpty ? '' : _lines.last.text,
+        conversation: _lines.map((ChatLine line) => line.text),
+      );
+      if (sentence != null) {
+        unawaited(
+          preferences.setString(
+            MemoryRetrieval.mentionedKey,
+            MemoryProposal.wordingKey(sentence),
+          ),
+        );
+      }
+    } catch (_) {
+      sentence = null;
+    }
     source
-        .reply(ChatRequest(List<ChatLine>.of(_lines)))
+        .reply(ChatRequest(List<ChatLine>.of(_lines), memory: sentence))
         .then(
           (Object? generated) async {
             if (!mounted || voice != _voice) {
@@ -203,9 +235,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               });
               return;
             }
-            final List<ConfirmedMemory> keptLines = ConfirmedMemories(
-              ref.read(sharedPreferencesProvider),
-            ).read();
+            final List<ConfirmedMemory> keptLines = _kept();
             final ConfirmedMemory? correction = proposeFrom == null
                 ? null
                 : MemoryEdit.correction(text: proposeFrom, lines: keptLines);
@@ -242,9 +272,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (_busy) {
       return;
     }
-    final List<ConfirmedMemory> lines = ConfirmedMemories(
-      ref.read(sharedPreferencesProvider),
-    ).read();
+    final List<ConfirmedMemory> lines = _kept();
     if (lines.isEmpty) {
       return;
     }
@@ -319,9 +347,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         .join(' ');
     final bool support = HomeScript.needsSupport(spoken);
     final String? proposal = _proposal;
-    final List<ConfirmedMemory> kept = ConfirmedMemories(
-      ref.read(sharedPreferencesProvider),
-    ).read();
+    final List<ConfirmedMemory> kept = _kept();
     if (proposal != null) {
       return PopScope(
         canPop: false,
