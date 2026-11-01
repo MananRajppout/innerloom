@@ -22,6 +22,7 @@ import '../../../ui/question_input.dart';
 import '../../../ui/quiet_fade.dart';
 import '../../chat/chat_script.dart';
 import '../../growth/growth_script.dart';
+import '../../journey/journey_script.dart';
 import '../../day/day_log.dart';
 import '../../day/reply_paragraph.dart';
 import '../../day/reply_source.dart';
@@ -52,7 +53,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Arrival? _selected;
   bool _response = false;
   bool _reflecting = false;
-  bool _eveningFinished = false;
   bool _morning = false;
   String _words = '';
   String _more = '';
@@ -190,6 +190,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   }
 
   void _skipArrival() {
+    _responseTimer?.cancel();
+    _voiceToken += 1;
     setState(() {
       _selected = null;
       _words = '';
@@ -197,9 +199,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       _wordsField.text = '';
       _moreField.text = '';
       _response = false;
+      _replied = false;
       _arrivalId = null;
     });
-    _saveArrival();
   }
 
   void _toReply() {
@@ -293,16 +295,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   bool _doorsOpen() => _shown == HomeScript.arrivals.length && !_response;
 
-  void _closeEvening(bool finished) {
+  void _closeEvening() {
     if (!mounted) {
       return;
     }
-    setState(() {
-      _reflecting = false;
-      if (finished) {
-        _eveningFinished = true;
-      }
-    });
+    setState(() => _reflecting = false);
   }
 
   void _openMorning() => setState(() => _morning = true);
@@ -310,9 +307,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   void _openEvening() => setState(() => _reflecting = true);
 
   bool _eveningClosed() {
-    if (_eveningFinished) {
-      return true;
-    }
+    ref.watch(savedRecordClockProvider);
     final String today = DayLog.dateOf(_now());
     for (final DayEntry entry in ref.watch(dayLogProvider).entries()) {
       if (entry.kind == DayKind.evening &&
@@ -335,7 +330,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           return;
         }
         if (_reflecting) {
-          _closeEvening(false);
+          _closeEvening();
           return;
         }
         setState(() => _morning = false);
@@ -349,11 +344,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           : _reflecting
           ? EveningScreen(
               now: _now,
-              onClose: () => _closeEvening(false),
-              onSaved: () => setState(() {
-                _notice = HomeScript.saved;
-                _eveningFinished = true;
-              }),
+              onClose: _closeEvening,
+              onSaved: () => setState(() => _notice = HomeScript.saved),
             )
           : _room(context, eveningClosed),
     );
@@ -474,6 +466,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       DayClock.phase(_now()) == DayPhase.evening)
                     _door(text, HomeScript.eveningDoor, _openEvening),
                   _door(text, ChatScript.door, () => context.push('/chat')),
+                  _door(
+                    text,
+                    JourneyScript.door,
+                    () => context.push('/journey'),
+                  ),
                   _door(text, GrowthScript.door, () => context.push('/growth')),
                 ],
               ],

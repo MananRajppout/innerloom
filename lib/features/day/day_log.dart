@@ -190,6 +190,17 @@ class DayLog {
 
   Future<void> clearEveningDraft() => _prefs.remove(eveningDraftKey);
 
+  /// Removes one saved row. Drafts and other rows stay.
+  Future<void> remove(String id) {
+    if (id.isEmpty) {
+      return Future<void>.value();
+    }
+    final List<DayEntry> next = entries()
+        .where((DayEntry entry) => entry.id != id)
+        .toList();
+    return _write(next);
+  }
+
   Future<DayEntry> save(DayEntry entry) async {
     final List<DayEntry> current = entries();
     for (final DayEntry existing in current) {
@@ -239,6 +250,17 @@ class DayLog {
     return '${now.year}-$month-$day';
   }
 }
+
+/// Bumps when a saved reflection or the conversation is removed.
+class SavedRecordClock extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void bump() => state++;
+}
+
+final NotifierProvider<SavedRecordClock, int> savedRecordClockProvider =
+    NotifierProvider<SavedRecordClock, int>(SavedRecordClock.new);
 
 final Provider<DayLog> dayLogProvider = Provider<DayLog>((Ref ref) {
   return DayLog(

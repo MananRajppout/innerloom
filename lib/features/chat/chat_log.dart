@@ -73,6 +73,12 @@ class ChatLog {
       jsonEncode(lines.map((ChatLine line) => line.toJson()).toList()),
     );
   }
+
+  /// Removes the transcript. This does not touch confirmed memory.
+  Future<void> clear() async {
+    await _preferences.remove(key);
+    await _preferences.remove(proposalOfferedKey);
+  }
 }
 
 final Provider<ChatLog> chatLogProvider = Provider<ChatLog>((Ref ref) {
