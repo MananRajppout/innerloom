@@ -8,6 +8,8 @@ import '../features/home/home_day.dart';
 import '../features/join/account_store.dart';
 import '../features/join/join_controller.dart';
 import '../features/join/join_flow.dart';
+import '../features/growth/growth_screen.dart';
+import '../features/vision/vision_screen.dart';
 import '../features/onboarding/providers/onboarding_controller.dart';
 import '../features/reset/reset_screen.dart';
 
@@ -39,7 +41,11 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
       if (path == '/reset') {
         return null;
       }
-      if ((path == '/home' || path == '/chat') && !done) {
+      if ((path == '/home' ||
+              path == '/chat' ||
+              path == '/growth' ||
+              path == '/vision') &&
+          !done) {
         return '/';
       }
       if (path == '/' && done) {
@@ -70,6 +76,16 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
             path: '/chat',
             name: 'chat',
             builder: (context, state) => const ChatScreen(),
+          ),
+          GoRoute(
+            path: '/growth',
+            name: 'growth',
+            builder: (context, state) => const GrowthScreen(),
+          ),
+          GoRoute(
+            path: '/vision',
+            name: 'vision',
+            builder: (context, state) => const VisionScreen(),
           ),
           GoRoute(
             path: '/reset',

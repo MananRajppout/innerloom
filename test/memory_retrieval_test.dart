@@ -330,6 +330,38 @@ void main() {
     expect(source.memory, sister);
     expect(find.text('Your sister is still part of this.'), findsOneWidget);
     expect(find.text(sister), findsNothing);
+    expect(
+      prefs.getString(MemoryRetrieval.mentionedKey),
+      MemoryProposal.wordingKey(sister),
+    );
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('a rejected reply does not spend the remembered sentence', (
+    WidgetTester tester,
+  ) async {
+    final SharedPreferences prefs = await openMemory(<String, Object>{
+      AccountStore.memoryKey: true,
+    });
+    await ConfirmedMemories(prefs).keep(sister);
+    final _Recording source = _Recording(<String, Object>{
+      'paragraph': 'I know why you feel this.',
+    });
+    await _pump(tester, source, prefs);
+
+    await tester.enterText(
+      find.byType(EditableText),
+      'I keep thinking about my sister.',
+    );
+    await tester.pump();
+    await tester.tap(find.text(ChatScript.send));
+    await tester.pump();
+    await tester.pump();
+
+    expect(source.memory, sister);
+    expect(find.text(ChatScript.unavailable), findsOneWidget);
+    expect(prefs.getString(MemoryRetrieval.mentionedKey), isNull);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });

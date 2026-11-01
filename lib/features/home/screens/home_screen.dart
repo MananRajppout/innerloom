@@ -21,6 +21,7 @@ import '../../../ui/minimal_button.dart';
 import '../../../ui/question_input.dart';
 import '../../../ui/quiet_fade.dart';
 import '../../chat/chat_script.dart';
+import '../../growth/growth_script.dart';
 import '../../day/day_log.dart';
 import '../../day/reply_paragraph.dart';
 import '../../day/reply_source.dart';
@@ -473,6 +474,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       DayClock.phase(_now()) == DayPhase.evening)
                     _door(text, HomeScript.eveningDoor, _openEvening),
                   _door(text, ChatScript.door, () => context.push('/chat')),
+                  _door(text, GrowthScript.door, () => context.push('/growth')),
                 ],
               ],
             ),

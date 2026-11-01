@@ -22,12 +22,14 @@ import '../memory/memory_promise_note.dart';
 import '../memory/memory_proposal.dart';
 import '../memory/memory_proposal_step.dart';
 import '../memory/memory_retrieval.dart';
+import '../vision/vision_store.dart';
 import 'chat_log.dart';
 import 'chat_script.dart';
 import 'chat_source.dart';
 
 /// One conversation. History is the transcript. At most one confirmed sentence
-/// may be offered with a reply. The model does not browse the store.
+/// may be offered with a reply. The current vision may be offered only when
+/// they have allowed it. The model does not browse the stores.
 ///
 /// One person line is followed by one reply, stored once. A later stream may
 /// change how that paragraph appears. It must not write another turn by itself.
@@ -186,19 +188,23 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         message: _lines.isEmpty ? '' : _lines.last.text,
         conversation: _lines.map((ChatLine line) => line.text),
       );
-      if (sentence != null) {
-        unawaited(
-          preferences.setString(
-            MemoryRetrieval.mentionedKey,
-            MemoryProposal.wordingKey(sentence),
-          ),
-        );
-      }
     } catch (_) {
       sentence = null;
     }
+    String? direction;
+    try {
+      direction = VisionStore(preferences).contextLine();
+    } catch (_) {
+      direction = null;
+    }
     source
-        .reply(ChatRequest(List<ChatLine>.of(_lines), memory: sentence))
+        .reply(
+          ChatRequest(
+            List<ChatLine>.of(_lines),
+            memory: sentence,
+            vision: direction,
+          ),
+        )
         .then(
           (Object? generated) async {
             if (!mounted || voice != _voice) {
@@ -214,6 +220,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             }
             _lines.add(ChatLine(role: 'reply', text: paragraph));
             _failed = false;
+            if (sentence != null) {
+              unawaited(
+                preferences.setString(
+                  MemoryRetrieval.mentionedKey,
+                  MemoryProposal.wordingKey(sentence),
+                ),
+              );
+            }
             _remember();
             final String? proposal = proposeFrom == null
                 ? null
