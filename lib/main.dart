@@ -17,6 +17,8 @@ import 'features/day/reply_source.dart';
 import 'features/day/supabase_day_remote.dart';
 import 'features/day/supabase_reply_source.dart';
 import 'features/join/account_store.dart';
+import 'features/letters/letter_source.dart';
+import 'features/letters/supabase_letter_source.dart';
 import 'features/vision/supabase_vision_source.dart';
 import 'features/vision/vision_source.dart';
 import 'features/join/supabase_account_gateway.dart';
@@ -76,6 +78,10 @@ Future<void> main() async {
         if (cloud)
           visionSourceProvider.overrideWithValue(
             SupabaseVisionSource(Supabase.instance.client),
+          ),
+        if (cloud)
+          letterSourceProvider.overrideWithValue(
+            SupabaseLetterSource(Supabase.instance.client),
           ),
       ],
       child: const InnerloomApp(),

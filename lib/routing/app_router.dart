@@ -10,6 +10,8 @@ import '../features/join/join_controller.dart';
 import '../features/join/join_flow.dart';
 import '../features/growth/growth_screen.dart';
 import '../features/journey/journey_screen.dart';
+import '../features/letters/letter_screen.dart';
+import '../features/letters/letters_screen.dart';
 import '../features/vision/vision_screen.dart';
 import '../features/onboarding/providers/onboarding_controller.dart';
 import '../features/reset/reset_screen.dart';
@@ -46,7 +48,9 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
               path == '/chat' ||
               path == '/journey' ||
               path == '/growth' ||
-              path == '/vision') &&
+              path == '/vision' ||
+              path == '/letters' ||
+              path.startsWith('/letter/')) &&
           !done) {
         return '/';
       }
@@ -93,6 +97,17 @@ final Provider<GoRouter> routerProvider = Provider<GoRouter>((Ref ref) {
             path: '/vision',
             name: 'vision',
             builder: (context, state) => const VisionScreen(),
+          ),
+          GoRoute(
+            path: '/letters',
+            name: 'letters',
+            builder: (context, state) => const LettersScreen(),
+          ),
+          GoRoute(
+            path: '/letter/:id',
+            name: 'letter',
+            builder: (context, state) =>
+                LetterScreen(id: state.pathParameters['id'] ?? ''),
           ),
           GoRoute(
             path: '/reset',

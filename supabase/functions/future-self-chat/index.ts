@@ -2,12 +2,19 @@
 // OPENAI_API_KEY stays in the function environment.
 // Forbidden stems match ReplyParagraph.forbidden in reply_paragraph.dart.
 // The transcript is the conversation. The phone may supply one confirmed
-// sentence, or none. The phone may also supply the current vision, or none.
-// Each is untrusted context, fenced so it cannot replace these rules.
-// This function does not read the memories table or vision versions.
+// sentence, or none. The phone may also supply the current vision, or none,
+// and one chosen letter, or none. Each is untrusted context, fenced so it
+// cannot replace these rules.
+// This function does not read the memories table, vision versions, or letters.
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { clip, memoryOf, messagesFor, visionOf } from "./memory_context.ts";
+import {
+  clip,
+  letterOf,
+  memoryOf,
+  messagesFor,
+  visionOf,
+} from "./memory_context.ts";
 
 const MODEL = "gpt-4.1-mini-2025-04-14";
 const PROMPT_VERSION = "chat-2";
@@ -90,6 +97,7 @@ Deno.serve(async (req: Request) => {
       turns,
       memoryOf(body),
       visionOf(body),
+      letterOf(body),
     );
     const reason = reject(paragraph);
     if (paragraph != null && reason == null) {
@@ -174,6 +182,7 @@ async function paragraphFrom(
   turns: Array<{ role: "user" | "assistant"; content: string }>,
   memory: string | null,
   vision: string | null,
+  letter: string | null,
 ): Promise<string | null> {
   const response = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST",
@@ -199,7 +208,7 @@ async function paragraphFrom(
           },
         },
       },
-      messages: messagesFor(turns, memory, vision),
+      messages: messagesFor(turns, memory, vision, letter),
     }),
   });
   if (!response.ok) {

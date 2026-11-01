@@ -22,6 +22,7 @@ import '../memory/memory_promise_note.dart';
 import '../memory/memory_proposal.dart';
 import '../memory/memory_proposal_step.dart';
 import '../memory/memory_retrieval.dart';
+import '../letters/letter_store.dart';
 import '../vision/vision_store.dart';
 import 'chat_log.dart';
 import 'chat_script.dart';
@@ -29,7 +30,8 @@ import 'chat_source.dart';
 
 /// One conversation. History is the transcript. At most one confirmed sentence
 /// may be offered with a reply. The current vision may be offered only when
-/// they have allowed it. The model does not browse the stores.
+/// they have allowed it. One chosen letter may be offered the same way.
+/// The model does not browse the stores.
 ///
 /// One person line is followed by one reply, stored once. A later stream may
 /// change how that paragraph appears. It must not write another turn by itself.
@@ -197,12 +199,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     } catch (_) {
       direction = null;
     }
+    String? letter;
+    try {
+      letter = LetterStore(preferences).contextLine();
+    } catch (_) {
+      letter = null;
+    }
     source
         .reply(
           ChatRequest(
             List<ChatLine>.of(_lines),
             memory: sentence,
             vision: direction,
+            letter: letter,
           ),
         )
         .then(

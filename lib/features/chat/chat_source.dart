@@ -4,7 +4,7 @@ import 'chat_log.dart';
 
 /// What the phone may send. The prompt stays on the server.
 class ChatRequest {
-  const ChatRequest(this.lines, {this.memory, this.vision});
+  const ChatRequest(this.lines, {this.memory, this.vision, this.letter});
 
   static const int lineLimit = 24;
   static const int textLimit = 500;
@@ -16,6 +16,9 @@ class ChatRequest {
 
   /// The current vision, or none. Older versions are never sent.
   final String? vision;
+
+  /// One chosen letter, or none. The letter store is never sent.
+  final String? letter;
 
   Map<String, Object> toJson() {
     final Iterable<ChatLine> recent = lines.length <= lineLimit
@@ -40,6 +43,10 @@ class ChatRequest {
         direction.isNotEmpty &&
         !direction.contains('\n')) {
       body['vision'] = direction;
+    }
+    final String? kept = letter == null ? null : _clip(letter!);
+    if (kept != null && kept.isNotEmpty && !kept.contains('\n')) {
+      body['letter'] = kept;
     }
     return body;
   }

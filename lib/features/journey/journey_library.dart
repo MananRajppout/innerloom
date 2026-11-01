@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/persistence/local_memory.dart';
 import '../chat/chat_log.dart';
+import '../letters/letter_store.dart';
 import '../day/day_log.dart';
 import '../day/product_analytics.dart';
 import 'journey_record.dart';
@@ -26,7 +27,7 @@ class JourneyLibrary {
         conversation: ChatLog(_preferences).read(),
         titles: named,
         conversationCreatedAt: _conversationCreatedAt(),
-        letters: const <JourneyRecord>[],
+        letters: _letters(named),
       );
     } catch (_) {
       return const <JourneyRecord>[];
@@ -106,12 +107,55 @@ class JourneyLibrary {
   Future<void> delete(JourneyRecord record) async {
     if (record.kind == JourneyKind.conversation) {
       await ChatLog(_preferences).clear();
+    } else if (record.kind == JourneyKind.letter) {
+      await LetterStore(_preferences).delete(record.id);
     } else {
       await DayLog(_preferences, null).remove(record.id);
     }
     final Map<String, JourneyTitle> current = titles();
     current.remove(record.id);
     await _writeTitles(current);
+  }
+
+  List<JourneyRecord> _letters(Map<String, JourneyTitle> titles) {
+    return <JourneyRecord>[
+      for (final Letter letter in LetterStore(_preferences).read())
+        JourneyRecord(
+          id: letter.id,
+          kind: JourneyKind.letter,
+          title:
+              titles[letter.id]?.title ??
+              JourneyProjection.restrainedTitle(
+                letter.body,
+                JourneyKind.letter,
+              ),
+          userText: letter.author == LetterAuthor.person
+              ? letter.body
+              : letter.topic,
+          generatedText: letter.author == LetterAuthor.futureSelf
+              ? letter.body
+              : '',
+          turns: <JourneyTurn>[
+            if (letter.topic.trim().isNotEmpty &&
+                letter.author == LetterAuthor.futureSelf)
+              JourneyTurn(person: true, text: letter.topic),
+            JourneyTurn(
+              person: letter.author == LetterAuthor.person,
+              text: letter.body,
+            ),
+          ],
+          reflectionDate: _openingDay(letter.opensAt),
+          createdAt: letter.createdAt,
+          editedAt: letter.editedAt ?? titles[letter.id]?.editedAt,
+        ),
+    ];
+  }
+
+  static String _openingDay(DateTime opensAt) {
+    final DateTime local = opensAt.toLocal();
+    final String month = local.month.toString().padLeft(2, '0');
+    final String day = local.day.toString().padLeft(2, '0');
+    return '${local.year}-$month-$day';
   }
 
   Map<String, Object?> _continuations() {

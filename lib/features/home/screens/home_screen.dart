@@ -22,6 +22,8 @@ import '../../../ui/question_input.dart';
 import '../../../ui/quiet_fade.dart';
 import '../../chat/chat_script.dart';
 import '../../growth/growth_script.dart';
+import '../../letters/letter_script.dart';
+import '../../letters/letter_store.dart';
 import '../../journey/journey_script.dart';
 import '../../day/day_log.dart';
 import '../../day/reply_paragraph.dart';
@@ -472,6 +474,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     () => context.push('/journey'),
                   ),
                   _door(text, GrowthScript.door, () => context.push('/growth')),
+                  if (ref.watch(letterStoreProvider).invitation(_now())
+                      case final Letter ready)
+                    _letterReady(text, ready),
                 ],
               ],
             ),
@@ -591,6 +596,32 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ArrivalResponse(text: line),
         ],
       ),
+    );
+  }
+
+  Widget _letterReady(TextTheme text, Letter letter) {
+    return Column(
+      children: <Widget>[
+        const SizedBox(height: AppSpacing.lg),
+        Text(
+          LetterScript.ready,
+          textAlign: TextAlign.center,
+          style: text.bodyLarge?.copyWith(color: AppColors.textSecondary),
+        ),
+        TextButton(
+          onPressed: () => context.push('/letter/${letter.id}'),
+          child: const Text(LetterScript.open),
+        ),
+        TextButton(
+          onPressed: () async {
+            await ref.read(letterStoreProvider).dismiss(letter.id);
+            if (mounted) {
+              setState(() {});
+            }
+          },
+          child: const Text(LetterScript.notNow),
+        ),
+      ],
     );
   }
 
