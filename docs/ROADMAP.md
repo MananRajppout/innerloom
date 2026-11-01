@@ -11,7 +11,7 @@ Frozen sequence. A milestone stays frozen after its commit. Change it only for a
 | 5 — Future Self Chat | Complete | `62aa01d` | Yes |
 | 6 — Memory and Vision | Complete | `02c69e6` | Yes |
 | 7 — Journey | Complete | `a07d460` | Yes |
-| 8 — Future Letters | Pending | — | — |
+| 8 — Future Letters | Complete | `7e4049e` | Yes |
 | 9 — Perspective | Pending | — | — |
 | 10 — Mirror | Pending | — | — |
 | 11 — Weekly Coaching | Pending | — | — |
@@ -25,7 +25,13 @@ Evening Reflection is frozen at `6535c04`. A finished evening stays closed until
 
 Memory and Vision is frozen at `02c69e6`. The Vision Workspace keeps their words as written, an absent draft leaves those words in place, and an earlier wording stays readable. A reply may receive the current wording only when they have allowed it, never an older one, and that wording is untrusted context. Growth names the longer work and opens only what is built. One verified bug in frozen retrieval was fixed in the same commit: the remembered sentence is spent only after a reply is kept, not before the reply is known to be good.
 
-Journey is frozen at `a07d460`. Reflections and the conversation appear as entries with no score and no missed day. An entry opens to the words as they were written, may be renamed, exported, copied, or deleted, and deleting removes the saved row while leaving confirmed memory untouched. Home re-reads the day log instead of trusting a sticky flag, because a saved reflection can now be removed. One verified bug in frozen arrival was fixed in the same commit: skipping arrival no longer saves a row. Letters join the record in Milestone 8. Future Letters is the next feature. 
+Journey is frozen at `a07d460`. Reflections and the conversation appear as entries with no score and no missed day. An entry opens to the words as they were written, may be renamed, exported, copied, or deleted, and deleting removes the saved row while leaving confirmed memory untouched. Home re-reads the day log instead of trusting a sticky flag, because a saved reflection can now be removed. One verified bug in frozen arrival was fixed in the same commit: skipping arrival no longer saves a row. Letters join the record in Milestone 8.
+
+Future Letters is frozen at `7e4049e`. A letter is written by the person, or asked for on a topic and written by Future Self, and an absent draft leaves their topic in place. A letter stays closed until the day it names. Home says so once when one is ready, and setting it aside does not lose it. A letter is a journey record and not a memory: it appears on the record, is renamed and exported there, and deleting it there deletes the letter. A reply may receive one chosen letter, never the store, and that letter is untrusted context that is not proof of what has happened.
+
+Everything a person saves now lives only on this device: confirmed memories, vision wordings, letters, and the journey record. Reinstalling the app or changing phones can lose all of it. That is the largest launch-readiness issue and it is not a milestone. Synchronization stays with the foundation work. Milestone 14 — Take the record and leave — is the related milestone and does not replace it.
+
+Perspective is the next feature. 
 
 Milestone 3 is two phases. Phase A is frozen at `727a6af`: arrival, the morning, saving, retry, and static replies. The OpenAI reply route is frozen at `2764534`. The Future Self identity is frozen at `54353a1`, with the approved limit against being useful at every cost in `62aa01d`. Phase B may replace the reflective paragraph only. Questions, buttons, and navigation stay as they are. Privacy-safe product analytics starts in Phase A. An internal admin dashboard lands around Milestones 5 and 6, before a public beta. Safety review (emergency wording, resource verification, accessibility, legal review) is a gate before public release, not an internal-alpha blocker.
 
